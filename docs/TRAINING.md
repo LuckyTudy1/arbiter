@@ -206,8 +206,8 @@ when the opponent advertises `UCI_LimitStrength` and `UCI_Elo`.
 Run `npm run match -- --help` for all options.
 
 For reference, the repository includes the reports from
-`docs/benchmarks/`: Arbiter against Stockfish 16 with `--opponent-elo 2100`
-at 200 ms per move from 60 seeded openings (see the README).
+`docs/benchmarks/`: Arbiter 3.0 and 3.1 against Stockfish 16 with
+`--opponent-elo 2100` at 200 ms per move from 60 seeded openings.
 
 Capped games are unscored. Relative Elo is calculated from complete opening
 pairs; when games are capped, that estimate describes only those completed

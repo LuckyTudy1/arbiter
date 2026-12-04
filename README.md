@@ -147,7 +147,7 @@ Earlier documentation reported about 2530 from 24 fast games against
 strength-limited Stockfish, then extrapolated roughly 2800 at a longer thinking
 time. The latter was an estimate, not a measured rating at that time control.
 
-A larger, saved measurement replaces it. Arbiter 3.0 played Stockfish 16, set to
+A larger, saved measurement replaces it. Arbiter played Stockfish 16, set to
 `UCI_LimitStrength` with `UCI_Elo 2100`. The match was 120 games from 60 seeded
 8-ply openings with colours swapped, at 200 ms per move, on a shared 4-core
 cloud machine:
@@ -155,9 +155,10 @@ cloud machine:
 | Version | Wins | Draws | Losses | Unscored | Score | Relative Elo (95% interval) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 3.0 | 76 | 3 | 40 | 1 | 65.1% | +106 (−20 to +270) |
+| 3.1 | 78 | 4 | 37 | 1 | 67.2% | +123 (−5 to +296) |
 
 That puts Arbiter roughly 100 points above that Stockfish setting at this fast
-time control. Stockfish's `UCI_Elo` scale is calibrated for longer games, so
+time control; the two versions are within noise of each other. Stockfish's `UCI_Elo` scale is calibrated for longer games, so
 this is not an absolute rating. The reports and PGNs are in
 [`docs/benchmarks/`](docs/benchmarks/).
 

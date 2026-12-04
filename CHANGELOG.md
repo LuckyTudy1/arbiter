@@ -54,7 +54,8 @@
   stops early and counts capped games as candidate losses. `--gate hoeffding`
   keeps the old rule.
 - `npm run sprt` tests engine changes against any git commit.
-- A saved Stockfish baseline match is in `docs/benchmarks/`.
+- Saved Stockfish matches for 3.0 and 3.1 and the SPRT results of two
+  rejected search changes are in `docs/benchmarks/`.
 - New tests for the coach, the browser engine client and worker, UCI
   `stop`/ponder handling and short searches. CI runs on Node 18, 20 and 22.
 

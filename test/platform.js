@@ -61,6 +61,21 @@ try {
   assert(uci.stdout.includes('readyok'));
   assert(/bestmove [a-h][1-8][a-h][1-8]/.test(uci.stdout));
   assert(uci.stdout.includes('info string evaluation classical'));
+  // The search runs on its own thread: isready and stop must answer during `go infinite`.
+  const live = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+  let liveOut = '';
+  live.stdout.on('data', chunk => { liveOut += chunk; });
+  live.stdin.write('uci\nposition startpos\ngo infinite\n');
+  setTimeout(() => live.stdin.write('isready\n'), 300);
+  setTimeout(() => live.stdin.write('stop\n'), 600);
+  setTimeout(() => live.stdin.end('quit\n'), 900);
+  const liveTimer = setTimeout(() => { live.kill(); }, 8000);
+  live.on('exit', code => {
+    clearTimeout(liveTimer);
+    assert.strictEqual(code, 0, 'quit must end the engine after stop');
+    assert(/readyok[\s\S]*bestmove [a-h][1-8][a-h][1-8]/.test(liveOut), 'isready then bestmove during an infinite search: ' + liveOut.slice(-200));
+    console.log('ok platform: UCI stop/isready during infinite search');
+  });
   const output = path.join(dir, 'learning');
   const cliPath = path.resolve(__dirname, '../tools/train.js');
   const args = [cliPath,'--output',output,'--games','2','--arena-games','2','--depth','1','--movetime','2','--max-plies','12','--epochs','1'];

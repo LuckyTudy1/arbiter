@@ -40,17 +40,27 @@ function ChessCore(scope) {
   function mDbl(m) { return (m >> 24) & 1; }
   function onBoard(sq) { return (sq & 0x88) === 0; }
 
-  function rnd32() { return (Math.random() * 0x100000000) >>> 0; }
-  var ZP = [];
-  for (var zi = 0; zi < 16; zi++) {
-    ZP[zi] = new Uint32Array(256);
-    for (var zs = 0; zs < 256; zs++) ZP[zi][zs] = rnd32();
+  // Fixed-seed Zobrist keys make hashes, search order and training runs
+  // reproducible across processes. Two 32-bit halves form a 64-bit key:
+  // the low half indexes tables, the high half verifies entries.
+  var zobristState = 0x2545F491;
+  function rnd32() {
+    zobristState = (zobristState + 0x6D2B79F5) >>> 0;
+    var t = zobristState;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (t ^ (t >>> 14)) >>> 0;
   }
-  var ZSIDE = rnd32();
-  var ZCASTLE = new Uint32Array(16);
-  for (var zc = 0; zc < 16; zc++) ZCASTLE[zc] = rnd32();
-  var ZEP = new Uint32Array(256);
-  for (var ze = 0; ze < 256; ze++) ZEP[ze] = rnd32();
+  var ZP = [], ZP2 = [];
+  for (var zi = 0; zi < 16; zi++) {
+    ZP[zi] = new Uint32Array(256); ZP2[zi] = new Uint32Array(256);
+    for (var zs = 0; zs < 256; zs++) { ZP[zi][zs] = rnd32(); ZP2[zi][zs] = rnd32(); }
+  }
+  var ZSIDE = rnd32(), ZSIDE2 = rnd32();
+  var ZCASTLE = new Uint32Array(16), ZCASTLE2 = new Uint32Array(16);
+  for (var zc = 0; zc < 16; zc++) { ZCASTLE[zc] = rnd32(); ZCASTLE2[zc] = rnd32(); }
+  var ZEP = new Uint32Array(256), ZEP2 = new Uint32Array(256);
+  for (var ze = 0; ze < 256; ze++) { ZEP[ze] = rnd32(); ZEP2[ze] = rnd32(); }
 
   function algToSq(a) { return (a.charCodeAt(1) - 49) * 16 + (a.charCodeAt(0) - 97); }
   function sqToAlg(sq) { return String.fromCharCode(97 + (sq & 15)) + String.fromCharCode(49 + (sq >> 4)); }
@@ -69,6 +79,7 @@ function ChessCore(scope) {
     this.full = 1;
     this.kings = [-1, -1];
     this.hash = 0;
+    this.hash2 = 0;
     this.history = [];
     this.repList = [];
     this.setFen(fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
@@ -104,6 +115,7 @@ function ChessCore(scope) {
     this.full = parts[5] ? +parts[5] : 1;
     this.history = [];
     this.hash = this.computeHash();
+    this.hash2 = this.computeHash2();
     this.repList = [this.hash];
   };
 
@@ -142,6 +154,19 @@ function ChessCore(scope) {
     if (this.side === BLACK) h ^= ZSIDE;
     h ^= ZCASTLE[this.castling];
     if (this.ep >= 0) h ^= ZEP[this.ep];
+    return h >>> 0;
+  };
+
+  Position.prototype.computeHash2 = function () {
+    var h = 0;
+    for (var sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) continue;
+      var p = this.board[sq];
+      if (p) h ^= ZP2[p][sq];
+    }
+    if (this.side === BLACK) h ^= ZSIDE2;
+    h ^= ZCASTLE2[this.castling];
+    if (this.ep >= 0) h ^= ZEP2[this.ep];
     return h >>> 0;
   };
 
@@ -286,26 +311,26 @@ function ChessCore(scope) {
 
     this.history.push({
       move: m, castling: this.castling, ep: this.ep, half: this.half,
-      hash: this.hash, kw: this.kings[0], kb: this.kings[1], full: this.full
+      hash: this.hash, hash2: this.hash2, kw: this.kings[0], kb: this.kings[1], full: this.full
     });
 
-    var h = this.hash;
-    if (this.ep >= 0) h ^= ZEP[this.ep];
-    h ^= ZCASTLE[this.castling];
+    var h = this.hash, h2 = this.hash2;
+    if (this.ep >= 0) { h ^= ZEP[this.ep]; h2 ^= ZEP2[this.ep]; }
+    h ^= ZCASTLE[this.castling]; h2 ^= ZCASTLE2[this.castling];
 
     if (mEp(m)) {
       var capSq = to + (us === WHITE ? -16 : 16);
-      h ^= ZP[bd[capSq]][capSq];
+      h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq];
       bd[capSq] = EMPTY;
     } else if (mCap(m)) {
-      h ^= ZP[bd[to]][to];
+      h ^= ZP[bd[to]][to]; h2 ^= ZP2[bd[to]][to];
     }
 
-    h ^= ZP[pc][from];
+    h ^= ZP[pc][from]; h2 ^= ZP2[pc][from];
     bd[from] = EMPTY;
     var placed = mPromo(m) ? (mPromo(m) | us) : pc;
     bd[to] = placed;
-    h ^= ZP[placed][to];
+    h ^= ZP[placed][to]; h2 ^= ZP2[placed][to];
 
     if (type === K) {
       this.kings[us === WHITE ? 0 : 1] = to;
@@ -316,10 +341,10 @@ function ChessCore(scope) {
         else if (to === 0x76) { rf = 0x77; rt = 0x75; }
         else { rf = 0x70; rt = 0x73; }
         var rp = bd[rf];
-        h ^= ZP[rp][rf];
+        h ^= ZP[rp][rf]; h2 ^= ZP2[rp][rf];
         bd[rf] = EMPTY;
         bd[rt] = rp;
-        h ^= ZP[rp][rt];
+        h ^= ZP[rp][rt]; h2 ^= ZP2[rp][rt];
       }
     }
 
@@ -329,17 +354,18 @@ function ChessCore(scope) {
     if (from === 0x07 || to === 0x07) this.castling &= ~CW_K;
     if (from === 0x70 || to === 0x70) this.castling &= ~CB_Q;
     if (from === 0x77 || to === 0x77) this.castling &= ~CB_K;
-    h ^= ZCASTLE[this.castling];
+    h ^= ZCASTLE[this.castling]; h2 ^= ZCASTLE2[this.castling];
 
     this.ep = mDbl(m) ? (from + (us === WHITE ? 16 : -16)) : -1;
-    if (this.ep >= 0) h ^= ZEP[this.ep];
+    if (this.ep >= 0) { h ^= ZEP[this.ep]; h2 ^= ZEP2[this.ep]; }
 
     this.half = (type === P || mCap(m)) ? 0 : this.half + 1;
     if (us === BLACK) this.full++;
 
     this.side = them;
-    h ^= ZSIDE;
+    h ^= ZSIDE; h2 ^= ZSIDE2;
     this.hash = h >>> 0;
+    this.hash2 = h2 >>> 0;
     this.repList.push(this.hash);
 
     if (this.attacked(this.kings[us === WHITE ? 0 : 1], them)) {
@@ -380,6 +406,7 @@ function ChessCore(scope) {
     this.half = rec.half;
     this.full = rec.full;
     this.hash = rec.hash;
+    this.hash2 = rec.hash2;
     this.kings[0] = rec.kw;
     this.kings[1] = rec.kb;
     if (this.repList.length > 1) this.repList.pop();
@@ -1117,6 +1144,8 @@ function ChessCore(scope) {
   var evalStack = new Int32Array(MAX_PLY + 8);
 
   var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false;
+  // Optional shared Int32Array: a non-zero first element stops the search from another thread.
+  var externalStop = null;
 
   // precomputed reduction table for late move reductions
   var LMR = [];
@@ -1156,11 +1185,14 @@ function ChessCore(scope) {
     return (pc & 15) * 128 + to;
   }
 
-  function ttProbe(hash, depth, alpha, beta, ply, out) {
-    var base = (hash & TT_MASK) * 2;
+  // Low key half selects the slot; the high half (never zero) verifies it.
+  function ttCheck(pos) { return (pos.hash2 | 1) | 0; }
+
+  function ttProbe(pos, depth, alpha, beta, ply, out) {
+    var base = (pos.hash & TT_MASK) * 2, check = ttCheck(pos);
     for (var b = 0; b < 2; b++) {
       var i = base + b;
-      if (ttKey[i] !== (hash | 0) || ttKey[i] === 0) continue;
+      if (ttKey[i] !== check) continue;
       out.move = ttMove[i];
       out.found = true;
       if (ttDepth[i] >= depth && ply > 0) {
@@ -1178,14 +1210,14 @@ function ChessCore(scope) {
     }
   }
 
-  function ttStore(hash, depth, score, flag, move, ply) {
-    var base = (hash & TT_MASK) * 2;
+  function ttStore(pos, depth, score, flag, move, ply) {
+    var base = (pos.hash & TT_MASK) * 2, check = ttCheck(pos);
     var s = score;
     if (s > MATE - 200) s += ply;
     else if (s < -MATE + 200) s -= ply;
     // bucket 0 keeps the deepest entry, bucket 1 always takes the newest
-    var slot = (ttKey[base] === (hash | 0) || depth >= ttDepth[base]) ? base : base + 1;
-    ttKey[slot] = hash | 0;
+    var slot = (ttKey[base] === check || depth >= ttDepth[base]) ? base : base + 1;
+    ttKey[slot] = check;
     ttMove[slot] = move;
     ttScore[slot] = s;
     ttDepth[slot] = depth > 127 ? 127 : depth;
@@ -1227,7 +1259,7 @@ function ChessCore(scope) {
 
   function checkTime() {
     if ((nodes & 1023) === 0) {
-      if (stopFlag || Date.now() >= deadline) searchAborted = true;
+      if (stopFlag || (externalStop && externalStop[0] !== 0) || Date.now() >= deadline) searchAborted = true;
     }
     return searchAborted;
   }
@@ -1315,7 +1347,7 @@ function ChessCore(scope) {
     if (ply >= MAX_PLY - 1) return evaluate(pos);
 
     probeOut.move = 0; probeOut.cut = false; probeOut.found = false;
-    ttProbe(pos.hash, depth, alpha, beta, ply, probeOut);
+    ttProbe(pos, depth, alpha, beta, ply, probeOut);
     if (probeOut.cut && !isPV) return probeOut.score;
     var ttM = probeOut.move;
 
@@ -1338,10 +1370,11 @@ function ChessCore(scope) {
 
       // null move pruning
       if (allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(pos)) {
-        var savedEp = pos.ep, savedHash = pos.hash;
+        var savedEp = pos.ep, savedHash = pos.hash, savedHash2 = pos.hash2;
         pos.side ^= BLACK;
         pos.ep = -1;
         pos.hash = pos.computeHash();
+        pos.hash2 = pos.computeHash2();
         pos.repList.push(pos.hash);
         var Rn = 3 + (depth / 5 | 0) + Math.min(2, (staticEval - beta) / 220 | 0);
         var nullScore = -search(pos, depth - 1 - Rn, -beta, -beta + 1, ply + 1, false);
@@ -1349,6 +1382,7 @@ function ChessCore(scope) {
         pos.side ^= BLACK;
         pos.ep = savedEp;
         pos.hash = savedHash;
+        pos.hash2 = savedHash2;
         if (searchAborted) return 0;
         if (nullScore >= beta) return Math.abs(nullScore) > MATE - 200 ? beta : nullScore;
       }
@@ -1426,7 +1460,7 @@ function ChessCore(scope) {
 
     if (legal === 0) return inChk ? -MATE + ply : 0;
 
-    ttStore(pos.hash, depth, bestScore,
+    ttStore(pos, depth, bestScore,
       bestScore <= origAlpha ? TT_UPPER : (bestScore >= beta ? TT_LOWER : TT_EXACT),
       bestMove, ply);
 
@@ -1436,9 +1470,9 @@ function ChessCore(scope) {
   function extractPV(pos, maxLen) {
     var pv = [], made = 0;
     for (var i = 0; i < maxLen; i++) {
-      var base = (pos.hash & TT_MASK) * 2, m = 0;
+      var base = (pos.hash & TT_MASK) * 2, m = 0, check = ttCheck(pos);
       for (var b = 0; b < 2; b++) {
-        if (ttKey[base + b] === (pos.hash | 0) && ttKey[base + b] !== 0 && ttMove[base + b]) { m = ttMove[base + b]; break; }
+        if (ttKey[base + b] === check && ttMove[base + b]) { m = ttMove[base + b]; break; }
       }
       if (!m) break;
       var legal = pos.legalMoves(), found = false;
@@ -1511,7 +1545,7 @@ function ChessCore(scope) {
       bestScore = iterBestScore;
       completedDepth = d;
       // record the root so the principal variation can be walked out of the table
-      ttStore(pos.hash, d, bestScore, TT_EXACT, best, 0);
+      ttStore(pos, d, bestScore, TT_EXACT, best, 0);
 
       if (onInfo) {
         onInfo({ depth: d, score: bestScore, nodes: nodes, time: Date.now() - t0, pv: extractPV(pos, 10), best: best });
@@ -1738,6 +1772,7 @@ function ChessCore(scope) {
     mFrom: mFrom, mTo: mTo, mPromo: mPromo, mCap: mCap, mEp: mEp, mCastle: mCastle,
     sqToAlg: sqToAlg, algToSq: algToSq, pieceChar: pieceChar, mk: mk,
     stop: function () { stopFlag = true; },
+    setStopSignal: function (signal) { externalStop = signal || null; },
     MATE: MATE,
     P: P, N: N, B: B, R: R, Q: Q, K: K, WHITE: WHITE, BLACK: BLACK
   };
@@ -1763,8 +1798,6 @@ API.createEngine = function () {
   ChessCore(scope);
   return scope.ChessAPI;
 };
-var pos = new API.Position();
-var skill = 5;                     // 1-5, 5 = full strength
 
 function moveToUci(m) {
   if (!m) return '0000';
@@ -1807,15 +1840,21 @@ function pvString(p, pv) {
   return out.join(' ');
 }
 
-function allocateTime(tokens) {
+function infoLine(p, info) {
+  var nps = info.time > 0 ? Math.round(info.nodes / (info.time / 1000)) : 0;
+  return 'info depth ' + info.depth + ' score ' + scoreString(info.score) + ' nodes ' + info.nodes +
+    ' nps ' + nps + ' time ' + info.time + ' pv ' + pvString(p, info.pv);
+}
+
+function allocateTime(tokens, side) {
   var opt = {};
   for (var i = 1; i < tokens.length; i += 2) opt[tokens[i]] = parseInt(tokens[i + 1], 10);
 
+  if (tokens.indexOf('infinite') >= 0) return { time: 2147483647, depth: 64 };
   if (opt.movetime) return { time: opt.movetime, depth: 64 };
-  if (opt.depth) return { time: 3600000, depth: opt.depth };
-  if (opt.infinite !== undefined || tokens.indexOf('infinite') >= 0) return { time: 3600000, depth: 64 };
+  if (opt.depth) return { time: 2147483647, depth: Math.max(1, Math.min(64, opt.depth)) };
 
-  var white = pos.side === API.WHITE;
+  var white = side === API.WHITE;
   var left = white ? opt.wtime : opt.btime;
   var inc = (white ? opt.winc : opt.binc) || 0;
   if (!left) return { time: 2000, depth: 64 };
@@ -1827,87 +1866,143 @@ function allocateTime(tokens) {
   return { time: Math.round(alloc), depth: 64 };
 }
 
-function handle(line) {
-  var t = line.trim().split(/\s+/);
-  var cmd = t[0];
+function buildPosition(fen, moves) {
+  var p = new API.Position(fen);
+  for (var i = 0; i < moves.length; i++) p.makeMove(uciToMove(p, moves[i]));
+  return p;
+}
 
-  if (cmd === 'uci') {
-    send('id name Arbiter 3.0');
-    send('id author built from scratch, no external engine code');
-    send('option name Skill type spin default 5 min 1 max 5');
-    send('option name EvalFile type string default <none>');
-    send('uciok');
-  }
-  else if (cmd === 'isready') send('readyok');
-  else if (cmd === 'ucinewgame') { API.clearTT(); pos = new API.Position(); }
-  else if (cmd === 'setoption') {
-    var vi = t.indexOf('value');
-    if (t.indexOf('Skill') >= 0 && vi > 0) skill = Math.max(1, Math.min(5, parseInt(t[vi + 1], 10) || 5));
-    var name = t.slice(2, vi < 0 ? t.length : vi).join(' ');
-    if (name === 'EvalFile' && vi > 0) {
-      var file = t.slice(vi + 1).join(' ');
-      API.loadNetwork(file === '<none>' || file === '' ? null : JSON.parse(require('fs').readFileSync(file, 'utf8')));
-      send('info string evaluation ' + (file === '<none>' || file === '' ? 'classical' : 'loaded ' + file));
+/* Search thread: owns its engine, transposition table and network. It is
+   blocked while searching, so the UCI thread signals `stop` through shared memory. */
+function runSearchWorker(threads) {
+  var port = threads.parentPort;
+  API.setStopSignal(new Int32Array(threads.workerData.stop));
+  port.on('message', function (msg) {
+    try {
+      if (msg.type === 'model') API.loadNetwork(msg.model);
+      else if (msg.type === 'newgame') API.clearTT();
+      else if (msg.type === 'go') {
+        var p = buildPosition(msg.fen, msg.moves);
+        var onInfo = function (info) { port.postMessage({ type: 'line', line: infoLine(p, info) }); };
+        var res = msg.skill < 5 ? API.chooseMove(p, msg.skill, onInfo)
+          : API.think(p, { moveTime: msg.time, maxDepth: msg.depth, onInfo: onInfo });
+        port.postMessage({ type: 'bestmove', move: moveToUci(res.best) });
+      }
+    } catch (e) {
+      port.postMessage({ type: 'line', line: 'info string error: ' + e.message });
+      if (msg.type === 'go') port.postMessage({ type: 'bestmove', move: '0000' });
     }
+  });
+}
+
+/* UCI thread: always responsive to stop, isready and quit. */
+function runUci(threads) {
+  var fs = require('fs');
+  var readline = require('readline');
+  var startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  var pos = new API.Position(), posFen = startFen, posMoves = [];
+  var skill = 5, model = null;
+  var searching = false, infinite = false, stopRequested = false, heldMove = null, closing = false;
+  var stopSignal = new Int32Array(new SharedArrayBuffer(4));
+  var worker = new threads.Worker(__filename, { workerData: { arbiterUciWorker: true, stop: stopSignal.buffer } });
+
+  function send(line) { process.stdout.write(line + '\n'); }
+  function finish(move) {
+    searching = false; heldMove = null;
+    send('bestmove ' + move);
+    if (closing) shutdown();
   }
-  else if (cmd === 'position') {
-    var movesAt = t.indexOf('moves');
-    if (t[1] === 'startpos') pos = new API.Position();
-    else if (t[1] === 'fen') {
-      var end = movesAt < 0 ? t.length : movesAt;
-      pos = new API.Position(t.slice(2, end).join(' '));
+  function shutdown() { worker.terminate().then(function () { process.exit(0); }, function () { process.exit(0); }); }
+
+  worker.on('message', function (msg) {
+    if (msg.type === 'line') send(msg.line);
+    else if (msg.type === 'bestmove') {
+      // UCI: after `go infinite`, bestmove waits for `stop` even if the search ended.
+      if (infinite && !stopRequested) heldMove = msg.move;
+      else finish(msg.move);
     }
-    if (movesAt >= 0) {
-      for (var i = movesAt + 1; i < t.length; i++) {
-        var m = uciToMove(pos, t[i]);
-        if (!m) { send('info string illegal move in position command: ' + t[i]); break; }
-        pos.makeMove(m);
+  });
+  worker.on('error', function (e) { send('info string search thread error: ' + e.message); if (searching) finish('0000'); });
+
+  function stopSearch() {
+    if (!searching) return;
+    stopRequested = true;
+    Atomics.store(stopSignal, 0, 1);
+    if (heldMove !== null) finish(heldMove);
+  }
+
+  function handle(line) {
+    var t = line.trim().split(/\s+/);
+    var cmd = t[0];
+    if (cmd === 'uci') {
+      send('id name Arbiter 3.1');
+      send('id author built from scratch, no external engine code');
+      send('option name Skill type spin default 5 min 1 max 5');
+      send('option name EvalFile type string default <none>');
+      send('uciok');
+    }
+    else if (cmd === 'isready') send('readyok');
+    else if (cmd === 'ucinewgame') { if (!searching) worker.postMessage({ type: 'newgame' }); pos = new API.Position(); posFen = startFen; posMoves = []; }
+    else if (cmd === 'setoption') {
+      var vi = t.indexOf('value');
+      var name = t.slice(2, vi < 0 ? t.length : vi).join(' ');
+      if (name === 'Skill' && vi > 0) skill = Math.max(1, Math.min(5, parseInt(t[vi + 1], 10) || 5));
+      if (name === 'EvalFile' && vi > 0) {
+        var file = t.slice(vi + 1).join(' ');
+        var none = file === '<none>' || file === '';
+        // Validate here so a bad file leaves both threads on the previous model.
+        API.loadNetwork(none ? null : JSON.parse(fs.readFileSync(file, 'utf8')));
+        model = API.exportNetwork();
+        worker.postMessage({ type: 'model', model: model });
+        send('info string evaluation ' + (none ? 'classical' : 'loaded ' + file));
       }
     }
-  }
-  else if (cmd === 'go') {
-    var plan = allocateTime(t);
-    var res;
-    if (skill < 5) {
-      res = API.chooseMove(pos, skill, emitInfo);
-    } else {
-      res = API.think(pos, { moveTime: plan.time, maxDepth: plan.depth, onInfo: emitInfo });
+    else if (cmd === 'position') {
+      var movesAt = t.indexOf('moves'), fen = startFen;
+      if (t[1] === 'fen') fen = t.slice(2, movesAt < 0 ? t.length : movesAt).join(' ');
+      else if (t[1] !== 'startpos') return;
+      pos = new API.Position(fen); posFen = fen; posMoves = [];
+      if (movesAt >= 0) {
+        for (var i = movesAt + 1; i < t.length; i++) {
+          var m = uciToMove(pos, t[i]);
+          if (!m) { send('info string illegal move in position command: ' + t[i]); break; }
+          pos.makeMove(m); posMoves.push(t[i]);
+        }
+      }
     }
-    send('bestmove ' + moveToUci(res.best));
+    else if (cmd === 'go') {
+      if (searching) return;
+      var plan = allocateTime(t, pos.side);
+      searching = true; stopRequested = false; heldMove = null;
+      infinite = t.indexOf('infinite') >= 0 || t.indexOf('ponder') >= 0;
+      Atomics.store(stopSignal, 0, 0);
+      worker.postMessage({ type: 'go', fen: posFen, moves: posMoves.slice(), time: plan.time, depth: plan.depth, skill: skill });
+    }
+    else if (cmd === 'stop') stopSearch();
+    else if (cmd === 'ponderhit') { infinite = false; if (heldMove !== null) finish(heldMove); }
+    else if (cmd === 'quit') { closing = true; if (searching) stopSearch(); else shutdown(); }
+    else if (cmd === 'd' || cmd === 'board') send('info string ' + pos.fen());
+    else if (cmd === 'eval') send('info string static eval ' + Math.round(API.evaluate(pos)));
   }
-  else if (cmd === 'stop') API.stop();
-  else if (cmd === 'quit') { flush(); process.exit(0); }
-  else if (cmd === 'd' || cmd === 'board') {
-    send('info string ' + pos.fen());
-  }
-  else if (cmd === 'eval') {
-    send('info string static eval ' + Math.round(API.evaluate(pos)));
-  }
-}
 
-function emitInfo(info) {
-  var nps = info.time > 0 ? Math.round(info.nodes / (info.time / 1000)) : 0;
-  send('info depth ' + info.depth +
-    ' score ' + scoreString(info.score) +
-    ' nodes ' + info.nodes +
-    ' nps ' + nps +
-    ' time ' + info.time +
-    ' pv ' + pvString(pos, info.pv));
-}
-
-/* ---------- I/O ---------- */
-var outBuf = [];
-function send(s) { outBuf.push(s); if (outBuf.length > 32) flush(); else process.stdout.write(s + '\n'), outBuf.length = 0; }
-function flush() { if (outBuf.length) { process.stdout.write(outBuf.join('\n') + '\n'); outBuf.length = 0; } }
-
-if (typeof module !== 'undefined' && require.main === module) {
-  var readline = require('readline');
   var rl = readline.createInterface({ input: process.stdin, terminal: false });
   rl.on('line', function (line) {
     if (!line.trim()) return;
     try { handle(line); } catch (e) { send('info string error: ' + e.message); }
   });
-  rl.on('close', function () { process.exit(0); });
+  rl.on('close', function () {
+    // Finish a timed search already requested on piped input; stop an infinite one.
+    closing = true;
+    if (!searching) shutdown();
+    else if (infinite) stopSearch();
+  });
 }
 
-if (typeof module !== 'undefined') module.exports = API;
+if (typeof module !== 'undefined' && typeof require === 'function') {
+  var workerThreads = null;
+  try { workerThreads = require('worker_threads'); } catch (e) { workerThreads = null; }
+  if (workerThreads && !workerThreads.isMainThread && workerThreads.workerData && workerThreads.workerData.arbiterUciWorker)
+    runSearchWorker(workerThreads);
+  else if (require.main === module) runUci(workerThreads);
+  module.exports = API;
+}

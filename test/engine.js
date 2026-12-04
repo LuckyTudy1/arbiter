@@ -83,5 +83,15 @@ for (const [fen, want] of tactics) {
 }
 failures += tacOk === tactics.length ? 0 : 1;
 
+// A tiny time limit still completes depth 1, so mate in one is never missed.
+let quickOk = 0;
+for (let i = 0; i < 20; i++) {
+  const pos = new E.Position('7k/8/5KQ1/8/8/8/8/8 w - - 0 1');
+  const r = E.think(pos, { moveTime: 1 });
+  if (r.depth >= 1 && E.toSAN(pos, r.best) === 'Qg7#') quickOk++;
+}
+console.log(`${quickOk === 20 ? 'ok  ' : 'FAIL'} 1 ms searches complete depth 1 (${quickOk}/20)`);
+failures += quickOk === 20 ? 0 : 1;
+
 console.log(failures ? `\n${failures} test group(s) FAILED` : '\nall correctness checks passed');
 process.exit(failures ? 1 : 0);

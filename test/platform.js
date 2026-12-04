@@ -4,7 +4,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const vm = require('vm');
 const E = require('../arbiter-engine.js');
 const { parse, atomicJSON } = require('../tools/train.js');
 const LearningCore = require('../training.js');
@@ -27,27 +26,12 @@ assert.strictEqual(isolated.networkInfo().loaded, true);
 assert.throws(() => parse(['--arena-games','3']));
 assert.throws(() => parse(['--epochs','NaN']));
 assert.strictEqual(parse(['--seed','0']).seed,0);
-// Exercise the actual page handlers: restarting while a model is queued must
-// reject the old worker's result and preserve a subsequently selected model.
-const html = fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8');
-const page = { thinking:true, searchId:9, pendingNetwork:undefined, watchdog:null,
-  workerProbe:null, humanColor:0, WHITE:0, BLACK:8, self:{}, loaded:[], terminated:0,
-  worker:{terminate(){page.terminated++;},postMessage(){}},
-  API:{loadNetwork(model){page.loaded.push(model);},Position:function(){this.side=0;this.fen=()=> 'start';}},
-  $(){return {};},clearTimeout(){},setTimeout(){},setEvalBar(){},render(){},
-  startWorker(){page.worker={postMessage(){},terminate(){page.terminated++;}};},
-  showInfo(){throw new Error('A stale search must not update the display');} };
-vm.createContext(page);
-for(const name of ['setNetwork','newGame','onEngineMessage']) {
-  const source = html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
-  assert(source,'page handler exists: '+name);
-  vm.runInContext(source[0],page);
-}
-vm.runInContext("setNetwork('queued'); newGame('w'); setNetwork('latest'); onEngineMessage({data:{type:'result',id:9,f:100,t:68,p:0}});",page);
-assert.deepStrictEqual(page.loaded,['queued','latest']);
-assert.strictEqual(page.pendingNetwork,undefined);
-assert.strictEqual(page.terminated,1);
-assert.strictEqual(page.moveLog.length,0);
+assert.strictEqual(parse([])['learning-rate'],0.0001);
+assert.strictEqual(parse(['--result-weight','0.25'])['result-weight'],0.25);
+assert.strictEqual(parse(['--weight-decay','0'])['weight-decay'],0);
+assert.throws(() => parse(['--result-weight','1.5']));
+assert.throws(() => parse(['--weight-decay','1']));
+assert.throws(() => parse(['--weight-decay','-0.1']));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arbiter-platform-'));
 try {
   const modelPath = path.join(dir, 'model with spaces.json');

@@ -81,12 +81,15 @@ function LearningCore(E) {
       openingPlies: integer(opts.openingPlies, 8, 0, 20),
       sampleEvery: integer(opts.sampleEvery, 2, 1, 10000),
       sampleStartPly: integer(opts.sampleStartPly, 8, 0, 10000),
-      resultWeight: number(opts.resultWeight, 0.5, 0, 1),
+      // Game results are noisy labels for small runs: by default the network
+      // learns from search scores alone (see docs/TRAINING.md).
+      resultWeight: number(opts.resultWeight, 0, 0, 1),
       heldoutFraction: number(opts.heldoutFraction, 0.2, 0.01, 0.5),
       maxReplay: integer(opts.maxReplay, 20000, 2, 1000000),
       hidden: integer(opts.hidden, 32, 1, 256),
       epochs: integer(opts.epochs, 3, 1, 10000),
-      learningRate: number(opts.learningRate, 0.001, 0.000001, 1),
+      learningRate: number(opts.learningRate, 0.0001, 0.000001, 1),
+      weightDecay: number(opts.weightDecay, 0, 0, 0.99),
       optimizer: opts.optimizer === 'sgd' ? 'sgd' : 'adam',
       batchSize: integer(opts.batchSize, 32, 1, 65536),
       // Promotion gate: a sequential probability ratio test (default) or the
@@ -373,7 +376,7 @@ function LearningCore(E) {
     if (split.train.length) {
       setModel(trainingResumed ? state.trainingCandidate : champion || E.createNetwork({ hidden: cfg.hidden, seed: (cfg.seed + cfg.generation) >>> 0 }));
       notify(onProgress, { phase: 'training', samples: split.train.length, heldout: split.heldout.length, epochs: cfg.epochs });
-      metrics = E.trainNetwork(split.train, { epochs: cfg.epochs, learningRate: cfg.learningRate, optimizer: cfg.optimizer, batchSize: cfg.batchSize, seed: (cfg.seed + cfg.generation) >>> 0 });
+      metrics = E.trainNetwork(split.train, { epochs: cfg.epochs, learningRate: cfg.learningRate, weightDecay: cfg.weightDecay, optimizer: cfg.optimizer, batchSize: cfg.batchSize, seed: (cfg.seed + cfg.generation) >>> 0 });
       candidate = E.exportNetwork();
       candidateTrain = evaluateLoss(candidate, split.train);
       candidateHeldout = evaluateLoss(candidate, split.heldout);

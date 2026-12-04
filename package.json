@@ -1,13 +1,13 @@
 {
   "name": "arbiter-chess",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "A dependency-free JavaScript chess engine with neural evaluation and self-play training.",
   "main": "arbiter-engine.js",
   "bin": {
     "arbiter": "./arbiter-engine.js"
   },
   "scripts": {
-    "test": "node tools/sync-browser.js --check && node test/perft.js && node test/engine.js && node test/neural.js && node test/training.js && node test/match.js && node test/sprt.js && node test/platform.js",
+    "test": "node tools/sync-browser.js --check && node test/perft.js && node test/engine.js && node test/neural.js && node test/training.js && node test/match.js && node test/sprt.js && node test/coach.js && node test/web.js && node test/platform.js",
     "start": "node arbiter-engine.js",
     "build": "node tools/sync-browser.js",
     "train": "node tools/train.js",

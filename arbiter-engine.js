@@ -13,9 +13,12 @@
    MIT licensed. See LICENSE.
    ============================================================ */
 
-function ChessCore(scope) {
+function ChessCore(scope, config) {
   'use strict';
   var G = scope || ((typeof self !== 'undefined') ? self : globalThis);
+  // config.ttBits sizes the transposition table: 2^ttBits slots of two entries,
+  // 28 bytes per slot (21 -> 58 MB). Browsers use smaller tables per engine.
+  config = config || {};
 
   var EMPTY = 0;
   var P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
@@ -1032,6 +1035,10 @@ function ChessCore(scope) {
     if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0 || rate > 1)
       throw new Error('Invalid network learningRate (must be greater than 0 and at most 1)');
     var batchSize = networkInteger(opts.batchSize === undefined ? 32 : opts.batchSize, 1, 65536, 'batchSize');
+    // Decoupled weight decay pulls weights toward zero, i.e. toward the classical evaluation.
+    var decay = opts.weightDecay === undefined ? 0 : opts.weightDecay;
+    if (typeof decay !== 'number' || !Number.isFinite(decay) || decay < 0 || decay >= 1)
+      throw new Error('Invalid network weightDecay (must be at least 0 and below 1)');
     var seed = networkInteger(opts.seed === undefined ? 1 : opts.seed, 0, 4294967295, 'training seed');
     if (!Array.isArray(samples) || !samples.length) throw new Error('Training requires at least one sample');
     var model = activeNetwork, h = model.hidden, prepared = [], order = [];
@@ -1080,6 +1087,7 @@ function ChessCore(scope) {
     var B1 = 0.9, B2 = 0.999, EPS = 1e-8;
     function update(weights, grads, m, v, index, scale, c1, c2) {
       var g = grads[index] * scale;
+      if (decay && weights !== bias) weights[index] -= rate * decay * weights[index];
       if (optimizer === 'sgd') weights[index] = boundedWeight(weights[index] - rate * g);
       else {
         m[index] = B1 * m[index] + (1 - B1) * g;
@@ -1136,7 +1144,7 @@ function ChessCore(scope) {
     networkVersion++;
     clearTT();
     return { lossBefore: before, lossAfter: loss(), epochs: epochs, samples: samples.length,
-      optimizer: optimizer, batchSize: batchSize, learningRate: rate };
+      optimizer: optimizer, batchSize: batchSize, learningRate: rate, weightDecay: decay };
   }
 
   /* ---------- static exchange evaluation ---------- */
@@ -1189,13 +1197,15 @@ function ChessCore(scope) {
     return -1;
   }
 
-  function see(pos, m) {
+  // Static exchange result of a move in centipawns. Quiet moves are scored only
+  // when quietToo is set: then the value says whether the moved piece hangs.
+  function see(pos, m, quietToo) {
     var from = mFrom(m), to = mTo(m), bd = pos.board;
     var us = pos.side, them = us ^ BLACK;
     var nTouched = 0, d = 0;
 
     var captured = mEp(m) ? P : (mCap(m) & 7);
-    if (!captured && !mPromo(m)) return 0;
+    if (!captured && !mPromo(m) && !quietToo) return 0;
 
     seeGain[0] = SEE_VAL[captured];
     seeRemoved[from] = 1; seeTouched[nTouched++] = from;
@@ -1232,7 +1242,7 @@ function ChessCore(scope) {
   var MATE = 30000;
   var INF = 1000000;
 
-  var TT_BITS = 21;
+  var TT_BITS = Math.max(10, Math.min(24, (config.ttBits | 0) || 21));
   var TT_SIZE = 1 << TT_BITS;
   var TT_MASK = TT_SIZE - 1;
   // two buckets per slot: [0] depth-preferred, [1] always-replace
@@ -1251,7 +1261,7 @@ function ChessCore(scope) {
   var counterMove = new Int32Array(16 * 128);
   var evalStack = new Int32Array(MAX_PLY + 8);
 
-  var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false;
+  var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false, depthDone = 0;
   // Optional shared Int32Array: a non-zero first element stops the search from another thread.
   var externalStop = null;
 
@@ -1367,7 +1377,8 @@ function ChessCore(scope) {
 
   function checkTime() {
     if ((nodes & 1023) === 0) {
-      if (stopFlag || (externalStop && externalStop[0] !== 0) || Date.now() >= deadline) searchAborted = true;
+      // The clock never interrupts the first iteration: a searched move beats a guess.
+      if (stopFlag || (externalStop && externalStop[0] !== 0) || (depthDone > 0 && Date.now() >= deadline)) searchAborted = true;
     }
     return searchAborted;
   }
@@ -1603,6 +1614,7 @@ function ChessCore(scope) {
     nodes = 0;
     stopFlag = false;
     searchAborted = false;
+    depthDone = 0;
     deadline = Date.now() + moveTime;
     evalStack.fill(0);
     var t0 = Date.now();
@@ -1652,6 +1664,7 @@ function ChessCore(scope) {
       best = iterBest;
       bestScore = iterBestScore;
       completedDepth = d;
+      depthDone = d;
       // record the root so the principal variation can be walked out of the table
       ttStore(pos, d, bestScore, TT_EXACT, best, 0);
 
@@ -1786,10 +1799,25 @@ function ChessCore(scope) {
     return 0;
   }
 
-  /* ---- level-based move choice ---- */
+  // Every legal move that the opening book contains for this position.
+  function bookMoves(pos) {
+    if (!BOOK) buildBook();
+    var entry = BOOK[bookKey(pos)], out = [];
+    if (!entry) return out;
+    var legal = pos.legalMoves();
+    for (var i = 0; i < legal.length; i++)
+      for (var j = 0; j < entry.length; j++)
+        if (mFrom(legal[i]) === entry[j].f && mTo(legal[i]) === entry[j].t && mPromo(legal[i]) === entry[j].p) { out.push(legal[i]); break; }
+    return out;
+  }
+
+  /* ---- level-based move choice ----
+     level: 1-5, or a config { depth, time, slack, wobble, blunder, book, bookPlies }.
+     slack/wobble choose among near-best moves; blunder picks any searched move. */
   function chooseMove(pos, level, onInfo) {
-    var cfg = LEVELS[level] || LEVELS[3];
-    if (cfg.book !== false && (pos.repList.length - 1) < 16) {
+    var cfg = (level && typeof level === 'object') ? level : (LEVELS[level] || LEVELS[3]);
+    var bookPlies = cfg.bookPlies === undefined ? 16 : cfg.bookPlies;
+    if (cfg.book !== false && (pos.repList.length - 1) < bookPlies) {
       var bm = bookMove(pos);
       if (bm) return { best: bm, score: 0, depth: 0, nodes: 0, time: 0, book: true, list: [{ move: bm, score: 0 }] };
     }
@@ -1800,7 +1828,11 @@ function ChessCore(scope) {
     for (var i = 0; i < res.list.length; i++) {
       if (top - res.list[i].score <= cfg.slack) pool.push(res.list[i]);
     }
-    if (cfg.slack > 0 && pool.length > 1 && Math.random() < cfg.wobble) {
+    if (cfg.blunder > 0 && res.list.length > 1 && Math.random() < cfg.blunder) {
+      var wild = res.list[1 + ((Math.random() * (res.list.length - 1)) | 0)];
+      res.best = wild.move;
+      res.score = wild.score;
+    } else if (cfg.slack > 0 && pool.length > 1 && Math.random() < cfg.wobble) {
       var pick = pool[1 + ((Math.random() * (pool.length - 1)) | 0)];
       res.best = pick.move;
       res.score = pick.score;
@@ -1876,7 +1908,7 @@ function ChessCore(scope) {
     evaluateClassical: evaluateClassical, createNetwork: createNetwork, loadNetwork: loadNetwork,
     exportNetwork: exportNetwork, networkInfo: networkInfo, trainNetwork: trainNetwork,
     toSAN: toSAN, gameStatus: gameStatus, clearTT: clearTT, LEVELS: LEVELS,
-    parseSAN: parseSAN, bookMove: bookMove, see: see,
+    parseSAN: parseSAN, bookMove: bookMove, bookMoves: bookMoves, see: see,
     mFrom: mFrom, mTo: mTo, mPromo: mPromo, mCap: mCap, mEp: mEp, mCastle: mCastle,
     sqToAlg: sqToAlg, algToSq: algToSq, pieceChar: pieceChar, mk: mk,
     stop: function () { stopFlag = true; },
@@ -1900,10 +1932,10 @@ var self = globalThis;
    ============================================================ */
 
 var API = self.ChessAPI;
-API.createEngine = function () {
+API.createEngine = function (config) {
   // Give training and match runners independent weights and search tables.
   var scope = {};
-  ChessCore(scope);
+  ChessCore(scope, config);
   return scope.ChessAPI;
 };
 

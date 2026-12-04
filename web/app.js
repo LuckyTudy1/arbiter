@@ -513,16 +513,22 @@
     renderClocks();
   }
   function renderCaptured() {
-    var fen = game ? game.fens[view] : START_FEN, map = parseBoard(fen), counts = { w: {}, b: {} };
-    Object.keys(map).forEach(function (k) { var c = map[k]; counts[c[0]][c[1]] = (counts[c[0]][c[1]] || 0) + 1; });
-    var full = { p: 8, n: 2, b: 2, r: 2, q: 1 }, material = { w: 0, b: 0 };
+    function tally(fen) {
+      var map = parseBoard(fen), out = { w: {}, b: {} };
+      Object.keys(map).forEach(function (k) { var c = map[k]; out[c[0]][c[1]] = (out[c[0]][c[1]] || 0) + 1; });
+      return out;
+    }
+    // Captures are counted from the game's own starting position.
+    var counts = tally(game ? game.fens[view] : START_FEN), initial = tally(game ? game.startFen : START_FEN), material = { w: 0, b: 0 };
     ['w', 'b'].forEach(function (c) { Object.keys(counts[c]).forEach(function (t) { material[c] += VALUES[t] * counts[c][t]; }); });
     ['playerTop', 'playerBottom'].forEach(function (id) {
       var el = $(id), color = el.dataset.color, opp = other(color), host = el.querySelector('.captured');
       host.innerHTML = '';
-      var last = null;
+      var last = null, promoted = 0;
+      // A promoted pawn was not captured: discount pieces beyond the starting count.
+      ['n', 'b', 'r', 'q'].forEach(function (t) { promoted += Math.max(0, (counts[opp][t] || 0) - (initial[opp][t] || 0)); });
       ['p', 'b', 'n', 'r', 'q'].forEach(function (t) {
-        var missing = Math.max(0, full[t] - (counts[opp][t] || 0));
+        var missing = Math.max(0, (initial[opp][t] || 0) - (counts[opp][t] || 0) - (t === 'p' ? promoted : 0));
         for (var i = 0; i < missing; i++) {
           var icon = h('i', { class: last && last !== t ? 'gap' : '' });
           icon.style.backgroundImage = PIECES.dataUri(opp, t);
@@ -1068,7 +1074,7 @@
     [['w', 'White'], ['r', 'Random'], ['b', 'Black']].forEach(function (c) {
       var icon = h('i', { class: 'kpiece' });
       icon.style.backgroundImage = c[0] === 'r' ? 'linear-gradient(90deg,#fff 50%,#333 50%)' : PIECES.dataUri(c[0], 'k');
-      if (c[0] === 'r') icon.style.borderRadius = '50%';
+      if (c[0] === 'r') { icon.style.borderRadius = '50%'; icon.style.backgroundSize = '100%'; }
       seg.appendChild(h('button', { class: setup.color === c[0] ? 'on' : '', onclick: function () { setup.color = c[0]; save('arbiter.setup.v1', setup); renderPanel(); } }, [icon, c[1]]));
     });
     body.appendChild(seg);

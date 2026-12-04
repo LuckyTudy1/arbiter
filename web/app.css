@@ -141,7 +141,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .seg{display:flex;background:var(--bg-2);border-radius:9px;padding:3px;gap:3px}
 .seg button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:7px;color:var(--muted);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
 .seg button.on{background:var(--surface-3);color:var(--text);box-shadow:0 1px 0 rgba(0,0,0,.3)}
-.seg .kpiece{width:20px;height:20px;background-size:contain;display:inline-block}
+.seg .kpiece{width:22px;height:22px;background-size:82%;background-position:center;background-repeat:no-repeat;display:inline-block;border-radius:6px;background-color:#8E939B}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px;color:var(--muted)}
 .chips button.on{border-color:var(--accent);color:var(--text);background:rgba(125,179,78,.14)}

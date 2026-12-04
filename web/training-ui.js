@@ -61,8 +61,9 @@
     function next() {
       try {
         var result = learner.runGeneration(current.champion, current.replay, {
-          selfPlayGames: 8, arenaGames: 40, moveTime: 10, maxDepth: 3, maxPlies: 240,
-          epochs: 4, learningRate: 0.01, maxReplay: 2000, seed: 1,
+          selfPlayGames: 8, arenaGames: 200, moveTime: 10, maxDepth: 3, maxPlies: 240,
+          epochs: 4, learningRate: 0.001, optimizer: 'adam', batchSize: 32, maxReplay: 5000,
+          gate: 'sprt', gateElo0: 0, gateElo1: 40, seed: 1,
           generation: current.generation + 1
         }, function (progress) { self.postMessage({ type: 'progress', progress: progress }); });
         current = { format: 'arbiter-training', version: 1, generation: current.generation + 1,

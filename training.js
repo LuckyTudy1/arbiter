@@ -86,7 +86,16 @@ function LearningCore(E) {
       maxReplay: integer(opts.maxReplay, 20000, 2, 1000000),
       hidden: integer(opts.hidden, 32, 1, 256),
       epochs: integer(opts.epochs, 3, 1, 10000),
-      learningRate: number(opts.learningRate, 0.01, 0.000001, 1),
+      learningRate: number(opts.learningRate, 0.001, 0.000001, 1),
+      optimizer: opts.optimizer === 'sgd' ? 'sgd' : 'adam',
+      batchSize: integer(opts.batchSize, 32, 1, 65536),
+      // Promotion gate: a sequential probability ratio test (default) or the
+      // original fixed-sample Hoeffding bound. Elo bounds are logistic.
+      gate: opts.gate === 'hoeffding' ? 'hoeffding' : 'sprt',
+      gateElo0: number(opts.gateElo0, 0, -1000, 1000),
+      gateElo1: number(opts.gateElo1, 15, -1000, 1000),
+      gateAlpha: number(opts.gateAlpha, 0.05, 0.001, 0.5),
+      gateBeta: number(opts.gateBeta, 0.05, 0.001, 0.5),
       confidence: number(opts.confidence, 0.95, 0.8, 0.9999),
       generation: integer(opts.generation, 1, 1, Number.MAX_SAFE_INTEGER),
       nextGameId: integer(opts.nextGameId, 0, 0, Number.MAX_SAFE_INTEGER),
@@ -94,6 +103,7 @@ function LearningCore(E) {
       rngState: opts.rngState == null ? null : integer(opts.rngState, 0, 0, 4294967295)
     };
     if (cfg.arenaGames % 2) throw new Error('arenaGames must be even for paired-color testing');
+    if (!(cfg.gateElo1 > cfg.gateElo0)) throw new Error('gateElo1 must exceed gateElo0');
     return cfg;
   }
 
@@ -226,6 +236,26 @@ function LearningCore(E) {
     return { count: samples.length, mse: samples.length ? squared / samples.length : null, crossEntropy: samples.length ? crossEntropy / samples.length : null };
   }
 
+  /* Sequential test over colour-reversed pairs (pentanomial, normal approximation).
+     A pair with a ply-capped game counts that game as a candidate loss, so
+     unfinished games can only weaken the case for promotion. */
+  function expectedScore(elo) { return 1 / (1 + Math.pow(10, -elo / 400)); }
+  function sprtTest(counts, cfg) {
+    var pairs = counts.reduce(function (a, b) { return a + b; }, 0), prior = 0.5, total = pairs + 5 * prior;
+    var mean = 0, variance = 0, lower = Math.log(cfg.gateBeta / (1 - cfg.gateAlpha)), upper = Math.log((1 - cfg.gateBeta) / cfg.gateAlpha);
+    counts.forEach(function (count, i) { mean += (count + prior) / total * (i / 4); });
+    counts.forEach(function (count, i) { variance += (count + prior) / total * Math.pow(i / 4 - mean, 2); });
+    var s0 = expectedScore(cfg.gateElo0), s1 = expectedScore(cfg.gateElo1);
+    var llr = pairs ? pairs * (s1 - s0) * (2 * mean - s0 - s1) / (2 * variance) : 0;
+    var minPairs = Math.ceil(cfg.minArenaGames / 2);
+    var decision = pairs < minPairs ? null : llr >= upper ? 'H1' : llr <= lower ? 'H0' : null;
+    return { method: 'pentanomial SPRT', elo0: cfg.gateElo0, elo1: cfg.gateElo1, alpha: cfg.gateAlpha, beta: cfg.gateBeta,
+      pairs: pairs, minPairs: minPairs, pentanomial: counts.slice(), llr: llr, bounds: [lower, upper], decision: decision };
+  }
+  function pairPoints(pair) {
+    return pair.reduce(function (sum, game) { return sum + (game.truncated || game.score == null ? 0 : game.score); }, 0);
+  }
+
   function relativeElo(score) {
     // Endpoints have infinite Elo; use null so checkpoints remain valid JSON.
     return score <= 0 || score >= 1 ? null : 400 * Math.log(score / (1 - score)) / Math.LN10;
@@ -252,9 +282,19 @@ function LearningCore(E) {
     var upper = mean == null ? null : Math.min(1, mean + radius);
     var scoredGames = pairScores.length * 2;
     var incompletePairs = Object.keys(grouped).length - pairScores.length;
-    // Censoring long games could preferentially hide losses. Complete-pair
-    // estimates remain useful diagnostics, but incomplete matches cannot promote.
-    var promoted = scoredGames >= cfg.minArenaGames && incompletePairs === 0 && lower > 0.5;
+    var counts = [0, 0, 0, 0, 0];
+    Object.keys(grouped).forEach(function (id) {
+      if (grouped[id].length === 2) counts[Math.round(pairPoints(grouped[id]) * 2)]++;
+    });
+    var sequential = sprtTest(counts, cfg);
+    // Hoeffding gate: censoring long games could preferentially hide losses, so
+    // incomplete matches cannot promote. SPRT gate: capped games count as losses.
+    var promoted = cfg.gate === 'sprt' ? sequential.decision === 'H1'
+      : scoredGames >= cfg.minArenaGames && incompletePairs === 0 && lower > 0.5;
+    var reason = promoted ? 'Candidate passed the ' + (cfg.gate === 'sprt' ? 'sequential' : 'paired confidence') + ' gate'
+      : cfg.gate === 'sprt' ? (sequential.decision === 'H0' ? 'Sequential test rejected an improvement of ' + cfg.gateElo1 + ' Elo'
+        : sequential.pairs < sequential.minPairs ? 'Insufficient completed paired games' : 'Sequential test inconclusive; more games needed')
+      : incompletePairs ? 'Arena contains incomplete pairs; increase maxPlies before promotion' : scoredGames < cfg.minArenaGames ? 'Insufficient completed paired games' : 'Confidence interval does not establish an improvement';
     return {
       attemptedGames: results.length, completedGames: wins + draws + losses, scoredGames: scoredGames,
       completePairs: pairScores.length, incompletePairs: incompletePairs,
@@ -262,8 +302,8 @@ function LearningCore(E) {
       score: mean, confidence: cfg.confidence, scoreInterval: [lower, upper],
       relativeElo: mean == null ? null : relativeElo(mean),
       relativeEloInterval: [lower == null ? null : relativeElo(lower), upper == null ? null : relativeElo(upper)],
-      intervalMethod: 'paired Hoeffding bound', minGames: cfg.minArenaGames, promoted: promoted,
-      reason: promoted ? 'Candidate passed the paired confidence gate' : incompletePairs ? 'Arena contains incomplete pairs; increase maxPlies before promotion' : scoredGames < cfg.minArenaGames ? 'Insufficient completed paired games' : 'Confidence interval does not establish an improvement',
+      intervalMethod: 'paired Hoeffding bound', minGames: cfg.minArenaGames, gate: cfg.gate, sprt: sequential,
+      promoted: promoted, reason: reason,
       results: results
     };
   }
@@ -291,6 +331,8 @@ function LearningCore(E) {
         results.push({ pair: pair, opening: start, candidateColor: candidateColor, plies: ply, result: truncated ? null : status.result, score: truncated ? null : actualScore(status.result, candidateColor), reason: truncated ? 'ply-cap' : status.reason, truncated: truncated });
         notify(onProgress, { phase: 'arena', game: results.length, games: pairCount * 2, result: results[results.length - 1].result, truncated: truncated });
       }
+      // The sequential gate stops as soon as the evidence is decisive either way.
+      if (cfg.gate === 'sprt' && summarizeArena(results, cfg).sprt.decision) break;
     }
     var summary = summarizeArena(results, cfg);
     succeeded = true;
@@ -331,7 +373,7 @@ function LearningCore(E) {
     if (split.train.length) {
       setModel(trainingResumed ? state.trainingCandidate : champion || E.createNetwork({ hidden: cfg.hidden, seed: (cfg.seed + cfg.generation) >>> 0 }));
       notify(onProgress, { phase: 'training', samples: split.train.length, heldout: split.heldout.length, epochs: cfg.epochs });
-      metrics = E.trainNetwork(split.train, { epochs: cfg.epochs, learningRate: cfg.learningRate, seed: (cfg.seed + cfg.generation) >>> 0 });
+      metrics = E.trainNetwork(split.train, { epochs: cfg.epochs, learningRate: cfg.learningRate, optimizer: cfg.optimizer, batchSize: cfg.batchSize, seed: (cfg.seed + cfg.generation) >>> 0 });
       candidate = E.exportNetwork();
       candidateTrain = evaluateLoss(candidate, split.train);
       candidateHeldout = evaluateLoss(candidate, split.heldout);
@@ -354,7 +396,9 @@ function LearningCore(E) {
       replay: { samples: retained.length, trainSamples: split.train.length, heldoutSamples: split.heldout.length, trainGames: split.trainGames.length, heldoutGames: split.heldoutGames.length },
       losses: { championTrain: championTrain, championHeldout: championHeldout, candidateTrain: candidateTrain, candidateHeldout: candidateHeldout },
       training: metrics, trainingResumed: trainingResumed, arena: arena,
-      policy: 'Promote only after at least ' + cfg.minArenaGames + ' completed paired-color games, no incomplete pairs, and a paired confidence lower bound above 0.5; Elo is relative to this champion at this search budget.'
+      policy: cfg.gate === 'sprt'
+        ? 'Promote when a pentanomial SPRT (elo0 ' + cfg.gateElo0 + ', elo1 ' + cfg.gateElo1 + ', alpha ' + cfg.gateAlpha + ', beta ' + cfg.gateBeta + ') accepts H1 after at least ' + cfg.minArenaGames + ' paired-color games; ply-capped games count as candidate losses; Elo is relative to this champion at this search budget.'
+        : 'Promote only after at least ' + cfg.minArenaGames + ' completed paired-color games, no incomplete pairs, and a paired confidence lower bound above 0.5; Elo is relative to this champion at this search budget.'
     };
     notify(onProgress, { phase: 'complete', generation: cfg.generation, promoted: promoted, reason: arena.reason });
     succeeded = true;

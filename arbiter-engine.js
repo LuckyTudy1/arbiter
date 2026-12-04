@@ -82,6 +82,8 @@ function ChessCore(scope) {
     this.hash2 = 0;
     this.history = [];
     this.repList = [];
+    // Neural accumulators indexed by ply (history length); see accumulatorFor.
+    this.accW = []; this.accB = []; this.accVer = [];
     this.setFen(fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   }
 
@@ -114,6 +116,7 @@ function ChessCore(scope) {
     this.half = parts[4] ? +parts[4] : 0;
     this.full = parts[5] ? +parts[5] : 1;
     this.history = [];
+    this.accVer = [];
     this.hash = this.computeHash();
     this.hash2 = this.computeHash2();
     this.repList = [this.hash];
@@ -310,7 +313,7 @@ function ChessCore(scope) {
     var pc = bd[from], us = pc & BLACK, them = us ^ BLACK, type = pc & 7;
 
     this.history.push({
-      move: m, castling: this.castling, ep: this.ep, half: this.half,
+      move: m, piece: pc, castling: this.castling, ep: this.ep, half: this.half,
       hash: this.hash, hash2: this.hash2, kw: this.kings[0], kb: this.kings[1], full: this.full
     });
 
@@ -363,6 +366,8 @@ function ChessCore(scope) {
     if (us === BLACK) this.full++;
 
     this.side = them;
+    // Whatever accumulator this ply held belonged to a different move.
+    this.accVer[this.history.length] = -1;
     h ^= ZSIDE; h2 ^= ZSIDE2;
     this.hash = h >>> 0;
     this.hash2 = h2 >>> 0;
@@ -780,6 +785,8 @@ function ChessCore(scope) {
   var NETWORK_LIMIT = 2000;
   var activeNetwork = null;
   var networkWhite = null, networkBlack = null;
+  // Bumped whenever weights change, invalidating every cached accumulator.
+  var networkVersion = 0;
 
   function networkInteger(value, low, high, name) {
     if (!Number.isSafeInteger(value) || value < low || value > high)
@@ -869,6 +876,7 @@ function ChessCore(scope) {
     activeNetwork = candidate;
     networkWhite = candidate ? new Float64Array(candidate.hidden) : null;
     networkBlack = candidate ? new Float64Array(candidate.hidden) : null;
+    networkVersion++;
     clearTT();
     return networkInfo();
   }
@@ -914,10 +922,66 @@ function ChessCore(scope) {
     return raw;
   }
 
+  /* Incremental accumulators. Hidden pre-activations for both perspectives are
+     kept per ply. A move changes at most four piece-square features, so a child
+     accumulator is its parent's plus a few weight rows instead of a full pass.
+     makeMove invalidates the slot it enters; null moves keep the board and slot. */
+  function accumulatorAdd(acc, weights, offset, h, sign) {
+    for (var i = 0; i < h; i++) acc[i] += sign * weights[offset + i];
+  }
+  function accumulatorFeature(w, b, model, piece, square, sign) {
+    var h = model.hidden;
+    accumulatorAdd(w, model.inputWeights, featureIndex(piece, square, WHITE) * h, h, sign);
+    accumulatorAdd(b, model.inputWeights, featureIndex(piece, square, BLACK) * h, h, sign);
+  }
+  function accumulatorSlot(pos, index, h) {
+    if (!pos.accW[index] || pos.accW[index].length !== h) {
+      pos.accW[index] = new Float64Array(h); pos.accB[index] = new Float64Array(h);
+    }
+  }
+  function accumulatorRefresh(pos, index, model) {
+    accumulatorSlot(pos, index, model.hidden);
+    var w = pos.accW[index], b = pos.accB[index];
+    w.set(model.hiddenBias); b.set(model.hiddenBias);
+    for (var sq = 0; sq < 128; sq++) {
+      if ((sq & 0x88) || !pos.board[sq]) continue;
+      accumulatorFeature(w, b, model, pos.board[sq], sq, 1);
+    }
+    pos.accVer[index] = networkVersion;
+  }
+  function accumulatorChild(pos, index, model) {
+    accumulatorSlot(pos, index, model.hidden);
+    var w = pos.accW[index], b = pos.accB[index], rec = pos.history[index - 1];
+    w.set(pos.accW[index - 1]); b.set(pos.accB[index - 1]);
+    var m = rec.move, pc = rec.piece, us = pc & BLACK, from = mFrom(m), to = mTo(m);
+    accumulatorFeature(w, b, model, pc, from, -1);
+    accumulatorFeature(w, b, model, mPromo(m) ? (mPromo(m) | us) : pc, to, 1);
+    if (mEp(m)) accumulatorFeature(w, b, model, P | (us ^ BLACK), to + (us === WHITE ? -16 : 16), -1);
+    else if (mCap(m)) accumulatorFeature(w, b, model, mCap(m), to, -1);
+    if (mCastle(m)) {
+      var rook = R | us;
+      if (to === 0x06 || to === 0x76) { accumulatorFeature(w, b, model, rook, to + 1, -1); accumulatorFeature(w, b, model, rook, to - 1, 1); }
+      else { accumulatorFeature(w, b, model, rook, to - 2, -1); accumulatorFeature(w, b, model, rook, to + 1, 1); }
+    }
+    pos.accVer[index] = networkVersion;
+  }
+  function accumulatorFor(pos, model) {
+    var index = pos.history.length, j = index;
+    if (pos.accVer[index] === networkVersion) return index;
+    // Walk back to a valid ancestor; beyond a few plies a refresh is cheaper.
+    while (j > 0 && index - j < 6 && pos.accVer[j] !== networkVersion) j--;
+    if (pos.accVer[j] !== networkVersion) { accumulatorRefresh(pos, index, model); return index; }
+    for (var k = j + 1; k <= index; k++) accumulatorChild(pos, k, model);
+    return index;
+  }
+
   function evaluate(pos) {
     var baseline = evaluateClassical(pos);
-    if (!activeNetwork) return baseline;
-    var raw = networkForward(pos, activeNetwork, networkWhite, networkBlack);
+    var model = activeNetwork;
+    if (!model) return baseline;
+    var index = accumulatorFor(pos, model), w = pos.accW[index], b = pos.accB[index];
+    var raw = 0, out = model.outputWeights;
+    for (var i = 0; i < model.hidden; i++) raw += out[i] * (clippedRelu(w[i]) - clippedRelu(b[i]));
     var residual = NETWORK_LIMIT * Math.tanh(raw * NETWORK_SCALE / NETWORK_LIMIT);
     return baseline + (pos.side === WHITE ? residual : -residual);
   }
@@ -955,13 +1019,19 @@ function ChessCore(scope) {
     return x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x));
   }
 
+  /* Mini-batch training of the residual network on side-to-move probabilities.
+     Default optimizer: Adam (lazy updates on the sparse input rows a batch touches);
+     'sgd' remains available. Loss is mean squared probability error. */
   function trainNetwork(samples, opts) {
     if (!activeNetwork) throw new Error('Load or create and load a network before training');
     opts = opts || {};
+    var optimizer = opts.optimizer === undefined ? 'adam' : opts.optimizer;
+    if (optimizer !== 'adam' && optimizer !== 'sgd') throw new Error('Invalid network optimizer (use adam or sgd)');
     var epochs = networkInteger(opts.epochs === undefined ? 1 : opts.epochs, 1, 10000, 'training epochs');
-    var rate = opts.learningRate === undefined ? 0.01 : opts.learningRate;
+    var rate = opts.learningRate === undefined ? (optimizer === 'adam' ? 0.001 : 0.01) : opts.learningRate;
     if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0 || rate > 1)
       throw new Error('Invalid network learningRate (must be greater than 0 and at most 1)');
+    var batchSize = networkInteger(opts.batchSize === undefined ? 32 : opts.batchSize, 1, 65536, 'batchSize');
     var seed = networkInteger(opts.seed === undefined ? 1 : opts.seed, 0, 4294967295, 'training seed');
     if (!Array.isArray(samples) || !samples.length) throw new Error('Training requires at least one sample');
     var model = activeNetwork, h = model.hidden, prepared = [], order = [];
@@ -998,37 +1068,75 @@ function ChessCore(scope) {
       return total / prepared.length;
     }
     function boundedWeight(value) { return Math.max(-16, Math.min(16, value)); }
+
+    var inputs = model.inputWeights, bias = model.hiddenBias, output = model.outputWeights;
+    var gIn = new Float64Array(inputs.length), gBias = new Float64Array(h), gOut = new Float64Array(h);
+    var mIn, vIn, mBias, vBias, mOut, vOut, step = 0;
+    if (optimizer === 'adam') {
+      mIn = new Float64Array(inputs.length); vIn = new Float64Array(inputs.length);
+      mBias = new Float64Array(h); vBias = new Float64Array(h); mOut = new Float64Array(h); vOut = new Float64Array(h);
+    }
+    var touched = new Uint8Array(NETWORK_INPUTS), rows = [];
+    var B1 = 0.9, B2 = 0.999, EPS = 1e-8;
+    function update(weights, grads, m, v, index, scale, c1, c2) {
+      var g = grads[index] * scale;
+      if (optimizer === 'sgd') weights[index] = boundedWeight(weights[index] - rate * g);
+      else {
+        m[index] = B1 * m[index] + (1 - B1) * g;
+        v[index] = B2 * v[index] + (1 - B2) * g * g;
+        weights[index] = boundedWeight(weights[index] - rate * (m[index] / c1) / (Math.sqrt(v[index] / c2) + EPS));
+      }
+      grads[index] = 0;
+    }
+    function applyBatch(count) {
+      var scale = 1 / count, c1 = 1, c2 = 1, r, n;
+      if (optimizer === 'adam') { step++; c1 = 1 - Math.pow(B1, step); c2 = 1 - Math.pow(B2, step); }
+      for (n = 0; n < h; n++) { update(output, gOut, mOut, vOut, n, scale, c1, c2); update(bias, gBias, mBias, vBias, n, scale, c1, c2); }
+      for (r = 0; r < rows.length; r++) {
+        var base = rows[r] * h;
+        for (n = 0; n < h; n++) update(inputs, gIn, mIn, vIn, base + n, scale, c1, c2);
+        touched[rows[r]] = 0;
+      }
+      rows.length = 0;
+    }
+    function touch(offset) {
+      var row = offset / h;
+      if (!touched[row]) { touched[row] = 1; rows.push(row); }
+    }
+
     var before = loss(), random = networkRandom(seed);
     for (e = 0; e < epochs; e++) {
       for (i = order.length - 1; i > 0; i--) {
         j = Math.floor(random() * (i + 1));
         var swap = order[i]; order[i] = order[j]; order[j] = swap;
       }
+      var inBatch = 0;
       for (i = 0; i < order.length; i++) {
         var item = prepared[order[i]];
         var raw = networkForward(item.position, model, white, black);
         var bounded = Math.tanh(raw * NETWORK_SCALE / NETWORK_LIMIT);
         var prediction = networkProbability(item.baseline + item.sign * NETWORK_LIMIT * bounded);
         var delta = 2 * (prediction - item.target) * prediction * (1 - prediction) * item.sign * (1 - bounded * bounded);
+        for (k = 0; k < item.whiteFeatures.length; k++) { touch(item.whiteFeatures[k]); touch(item.blackFeatures[k]); }
         for (j = 0; j < h; j++) {
-          var oldOutput = model.outputWeights[j];
-          model.outputWeights[j] = boundedWeight(oldOutput - rate * delta * (white[j] - black[j]));
-          var dw = white[j] > 0 && white[j] < 1 ? delta * oldOutput : 0;
-          var db = black[j] > 0 && black[j] < 1 ? -delta * oldOutput : 0;
-          model.hiddenBias[j] = boundedWeight(model.hiddenBias[j] - rate * (dw + db));
-          for (k = 0; k < item.whiteFeatures.length; k++) {
-            var wi = item.whiteFeatures[k] + j, bi = item.blackFeatures[k] + j;
-            model.inputWeights[wi] = boundedWeight(model.inputWeights[wi] - rate * dw);
-            model.inputWeights[bi] = boundedWeight(model.inputWeights[bi] - rate * db);
-          }
+          gOut[j] += delta * (white[j] - black[j]);
+          var dw = white[j] > 0 && white[j] < 1 ? delta * output[j] : 0;
+          var db = black[j] > 0 && black[j] < 1 ? -delta * output[j] : 0;
+          gBias[j] += dw + db;
+          if (dw !== 0) for (k = 0; k < item.whiteFeatures.length; k++) gIn[item.whiteFeatures[k] + j] += dw;
+          if (db !== 0) for (k = 0; k < item.blackFeatures.length; k++) gIn[item.blackFeatures[k] + j] += db;
         }
+        if (++inBatch === batchSize) { applyBatch(inBatch); inBatch = 0; }
       }
+      if (inBatch) applyBatch(inBatch);
     }
     meta.trainingSteps += epochs * samples.length;
     meta.trainingSamples += samples.length;
     meta.epochs += epochs;
+    networkVersion++;
     clearTT();
-    return { lossBefore: before, lossAfter: loss(), epochs: epochs, samples: samples.length };
+    return { lossBefore: before, lossAfter: loss(), epochs: epochs, samples: samples.length,
+      optimizer: optimizer, batchSize: batchSize, learningRate: rate };
   }
 
   /* ---------- static exchange evaluation ---------- */

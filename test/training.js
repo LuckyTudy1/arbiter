@@ -9,7 +9,7 @@ const tiny = {
   seed: 7, selfPlayGames: 2, arenaGames: 2, maxPlies: 8,
   openingPlies: 0, sampleStartPly: 0, sampleEvery: 1,
   moveTime: 1000, maxDepth: 1, hidden: 4, epochs: 1,
-  maxReplay: 100, learningRate: 0.01
+  maxReplay: 100, learningRate: 0.01, optimizer: 'sgd'
 };
 
 // The same self-contained source used by the browser worker must load offline.
@@ -76,7 +76,13 @@ const censored = wins(40, 1).concat([
   { pair: 20, candidateColor: E.WHITE, score: null, truncated: true },
   { pair: 20, candidateColor: E.BLACK, score: 1, truncated: false }
 ]);
-assert.strictEqual(L.summarizeArena(censored, tiny).promoted, false, 'Censoring unfinished losses cannot improve the promotion case');
+assert(L.summarizeArena(censored, tiny).sprt.llr <= L.summarizeArena(wins(42, 1), tiny).sprt.llr, 'A capped game counts as a candidate loss under the sequential gate');
+const hoeffding = Object.assign({}, tiny, { gate: 'hoeffding' });
+assert.strictEqual(L.summarizeArena(wins(40, 1), hoeffding).promoted, true);
+assert.strictEqual(L.summarizeArena(censored, hoeffding).promoted, false, 'Censoring unfinished losses cannot improve the Hoeffding case');
+assert.strictEqual(L.summarizeArena(wins(40, 0), tiny).sprt.decision, 'H0');
+assert.strictEqual(L.summarizeArena(wins(4, 1), Object.assign({}, tiny, { minArenaGames: 2 })).sprt.decision, null, 'no verdict before the minimum sample');
+assert.throws(() => L.defaults({ gateElo0: 10, gateElo1: 5 }), /gateElo1/);
 
 const first = L.runGeneration(null, null, tiny);
 assert(first.candidate && first.replay.trainingCandidate);

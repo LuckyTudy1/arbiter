@@ -8,17 +8,19 @@ engine. Importing a model explicitly selects those weights without an arena.
 ## Browser workflow
 
 1. Open `index.html` in a JavaScript-capable browser, or visit the hosted app.
-2. Scroll below the board to **Self-training lab**.
+2. Open the **Lab** tab.
 3. Select **Start training**. Self-play, training and candidate matches run in
    a separate worker, allowing the board to remain usable.
 4. Select **Stop** to end training. The unfinished generation is discarded;
    completed generations remain saved in this browser.
 5. Select **Export checkpoint** to keep a durable backup or transfer learning
-   to another device. Select **Import model / checkpoint** to restore it.
+   to another device. Select **Import** to restore a checkpoint or load a model.
 
-The browser budget is fixed at 8 self-play games, 40 arena games, 10 ms per
-move, depth at most 3, 240 total plies per game, 4 training passes and a
-2,000-position replay limit. Use the CLI for larger budgets. A checkpoint
+The browser budget is fixed at 8 self-play games, 10 ms per move, depth at most
+3, 240 total plies per game, 4 Adam passes at learning rate 0.0001 on search
+labels, and a 5,000-position replay limit. The arena plays at most 200 games
+and tests 0 against +40 Elo, a coarser test than the CLI's, so that a browser
+generation finishes in reasonable time. Use the CLI for larger budgets. A checkpoint
 imported into the browser must contain no more than 20,000 replay positions;
 files larger than 20 MB are rejected.
 
@@ -49,12 +51,19 @@ Run `npm run train -- --help` for the command summary.
 | `--generations` | `1` | Completed generations to run |
 | `--continuous` | off | Continue until the process is stopped |
 | `--games` | `8` | Self-play games per generation |
-| `--arena-games` | `40` | Candidate/champion games; must be even |
+| `--arena-games` | `400` | Most candidate/champion games the gate may play; must be even |
 | `--movetime` | `10` | Maximum thinking time per move in milliseconds |
 | `--depth` | `3` | Maximum search depth |
 | `--max-plies` | `240` | Game cap, including opening-prefix plies |
 | `--epochs` | `4` | Passes over the training partition |
-| `--learning-rate` | `0.01` | Neural SGD step size, greater than zero and at most one |
+| `--optimizer` | `adam` | `adam` (mini-batch Adam) or `sgd` |
+| `--learning-rate` | `0.0001` | Step size, greater than zero and at most one |
+| `--batch-size` | `32` | Positions per gradient step |
+| `--weight-decay` | `0` | Decoupled L2 decay per step, below one |
+| `--result-weight` | `0` | Share of the game result in each label, 0 to 1 |
+| `--gate` | `sprt` | `sprt` (sequential) or `hoeffding` (fixed sample) |
+| `--gate-elo0` | `0` | SPRT null hypothesis, in Elo |
+| `--gate-elo1` | `15` | SPRT alternative hypothesis, in Elo; above `--gate-elo0` |
 | `--replay-size` | `20000` | Maximum retained replay positions |
 | `--seed` | `1` | Unsigned 32-bit random seed |
 | `--output` | `.arbiter-training` | Destination directory |
@@ -64,7 +73,7 @@ Larger budgets improve label depth and statistical power but cost more compute.
 For example:
 
 ```sh
-npm run train -- --continuous --games 128 --arena-games 1000 \
+npm run train -- --continuous --games 128 --arena-games 2000 \
   --movetime 100 --depth 8 --max-plies 400 --epochs 8 --replay-size 100000
 ```
 
@@ -100,13 +109,38 @@ The default network has 768 sparse piece-square inputs, 32 clipped-ReLU hidden
 units and a shared scalar output for each colour-relative board view. The
 output difference adds a correction bounded to 2,000 centipawns. New networks
 have zero output weights, preserving the classical score before training.
-This is a residual network, not an incremental NNUE implementation.
+During search the hidden layer is kept per ply and updated incrementally from
+the parent position's values, falling back to a full refresh when needed. The
+network is trained with mini-batch Adam by default.
 
 Self-play uses seeded opening prefixes. Sampled positions exclude check,
 capturing/promotion best moves, mate-like scores and incomplete search
 iterations. Scores become side-to-move probabilities with `sigmoid(cp / 400)`.
-For completed games, targets mix search probability and actual result equally.
-For capped games, targets contain only search probability; no draw is invented.
+By default the target is the search probability alone (`--result-weight 0`).
+A positive result weight mixes in the actual result of completed games. Capped
+games always use only the search probability; no draw is invented.
+
+Why search labels by default: five settings were trained from scratch on the
+same replay for 24 passes each. The replay came from a CLI self-play run (48
+games per generation, depth 5, 20 ms per move) and held several thousand
+positions. Each candidate then played 60 games against the classical
+evaluator at depth 3 and 10 ms per move. Held-out loss is measured against each
+row's own labels, so only rows with the same labels are comparable:
+
+| Labels | Optimizer | Held-out loss | Median correction | Score vs classical |
+| --- | --- | --- | --- | --- |
+| 50% result | Adam 1e-3 | 0.0371 → 0.0335 | 264 cp | 0.00 |
+| 50% result | Adam 1e-4 | 0.0371 → 0.0367 | 144 cp | 0.04 |
+| 50% result | Adam 1e-3, decay 0.05 | 0.0371 → 0.0321 | 252 cp | 0.02 |
+| search only | Adam 1e-4 | 0.0023 → 0.0020 | 28 cp | 0.29 |
+| search only | Adam 3e-4, decay 0.02 | 0.0023 → 0.0019 | 36 cp | 0.23 |
+
+Lower held-out loss did not mean stronger play. Game results over a few
+thousand positions are noisy, and fitting them taught the network large
+corrections that ruined its play. Search labels kept the corrections small.
+No setting beat the classical evaluator from this little data; the gate
+correctly rejects such candidates. Larger runs and better labels (deeper
+searches) are the way forward.
 
 Replay retains a bounded number of recent positions. Whole games receive
 permanent training or held-out partitions. Reports include mean squared error
@@ -115,18 +149,27 @@ training in later generations while the playing champion remains selected.
 When the champion changes, candidate continuation starts from that champion.
 
 The arena reuses each opening with colours reversed and applies the same
-search budget to both models. It uses a conservative paired Hoeffding bound.
-Promotion requires all of the following:
+search budget to both models. The default gate is a **sequential probability
+ratio test** on opening pairs. It uses the pentanomial model: each pair scores
+0, ½, 1, 1½ or 2 points. It tests H0, the candidate is `--gate-elo0` Elo
+stronger (0 by default), against H1, the candidate is `--gate-elo1` Elo
+stronger (15 by default), with 5% error rates for both.
 
-- At least 40 completed games in complete colour pairs.
-- No incomplete opening pair anywhere in that arena.
-- A 95% confidence lower bound on candidate score above 50%.
+- The arena stops as soon as the log-likelihood ratio crosses a bound.
+- It plays at least 40 games before any decision.
+- A candidate is promoted only when H1 is accepted.
+- A ply-capped game counts as a candidate loss, so unfinished games can never
+  help a candidate.
+- When the arena reaches `--arena-games` without a decision, the champion
+  stays.
 
-Forty games are a minimum, not a sufficient sample for small gains. A report
-with incomplete pairs needs a larger game cap; an inconclusive complete arena
-usually needs more games. Reducing prediction loss does not itself justify
-promotion. Reported intervals apply to an individual arena, not the entire
-history of repeatedly testing candidates.
+`--gate hoeffding` restores the older rule. It requires at least 40 completed
+games in complete colour pairs, no incomplete pair, and a 95% lower confidence
+bound on the candidate's score above 50%. Reported intervals apply to one
+arena, not the history of repeatedly testing candidates.
+
+The same statistics power `npm run sprt` (see the development guide) for
+testing engine changes.
 
 Timed search can produce different games on different hardware or under
 variable CPU load even with the same seed. The seed fixes the random choices,
@@ -161,6 +204,10 @@ The external opponent must speak UCI. `--opponent-arg` passes an argument to
 its executable and may be repeated. `--opponent-elo 3000` is supported only
 when the opponent advertises `UCI_LimitStrength` and `UCI_Elo`.
 Run `npm run match -- --help` for all options.
+
+For reference, the repository includes the reports from
+`docs/benchmarks/`: Arbiter against Stockfish 16 with `--opponent-elo 2100`
+at 200 ms per move from 60 seeded openings (see the README).
 
 Capped games are unscored. Relative Elo is calculated from complete opening
 pairs; when games are capped, that estimate describes only those completed

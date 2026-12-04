@@ -1988,7 +1988,12 @@ function infoLine(p, info) {
 
 function allocateTime(tokens, side) {
   var opt = {};
-  for (var i = 1; i < tokens.length; i += 2) opt[tokens[i]] = parseInt(tokens[i + 1], 10);
+  for (var i = 1; i < tokens.length; i++) {
+    var key = tokens[i];
+    if (key === 'infinite' || key === 'ponder') continue;      // flags without a value
+    if (key === 'searchmoves') break;
+    opt[key] = parseInt(tokens[++i], 10);
+  }
 
   if (tokens.indexOf('infinite') >= 0) return { time: 2147483647, depth: 64 };
   if (opt.movetime) return { time: opt.movetime, depth: 64 };
@@ -2043,12 +2048,14 @@ function runUci(threads) {
   var pos = new API.Position(), posFen = startFen, posMoves = [];
   var skill = 5, model = null;
   var searching = false, infinite = false, stopRequested = false, heldMove = null, closing = false;
+  var ponderPlan = null, ponderTimer = null;
   var stopSignal = new Int32Array(new SharedArrayBuffer(4));
   var worker = new threads.Worker(__filename, { workerData: { arbiterUciWorker: true, stop: stopSignal.buffer } });
 
   function send(line) { process.stdout.write(line + '\n'); }
   function finish(move) {
-    searching = false; heldMove = null;
+    searching = false; heldMove = null; ponderPlan = null;
+    if (ponderTimer) { clearTimeout(ponderTimer); ponderTimer = null; }
     send('bestmove ' + move);
     if (closing) shutdown();
   }
@@ -2115,11 +2122,20 @@ function runUci(threads) {
       var plan = allocateTime(t, pos.side);
       searching = true; stopRequested = false; heldMove = null;
       infinite = t.indexOf('infinite') >= 0 || t.indexOf('ponder') >= 0;
+      // While pondering, search without a limit; ponderhit starts the normal clock.
+      ponderPlan = t.indexOf('ponder') >= 0 ? plan : null;
+      if (ponderPlan) plan = { time: 2147483647, depth: plan.depth };
       Atomics.store(stopSignal, 0, 0);
       worker.postMessage({ type: 'go', fen: posFen, moves: posMoves.slice(), time: plan.time, depth: plan.depth, skill: skill });
     }
     else if (cmd === 'stop') stopSearch();
-    else if (cmd === 'ponderhit') { infinite = false; if (heldMove !== null) finish(heldMove); }
+    else if (cmd === 'ponderhit') {
+      if (!searching) return;
+      infinite = false;
+      if (heldMove !== null) finish(heldMove);
+      else if (ponderPlan && ponderPlan.time < 2147483647) ponderTimer = setTimeout(stopSearch, ponderPlan.time);
+      ponderPlan = null;
+    }
     else if (cmd === 'quit') { closing = true; if (searching) stopSearch(); else shutdown(); }
     else if (cmd === 'd' || cmd === 'board') send('info string ' + pos.fen());
     else if (cmd === 'eval') send('info string static eval ' + Math.round(API.evaluate(pos)));

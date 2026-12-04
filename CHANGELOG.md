@@ -1,5 +1,63 @@
 # Changelog
 
+## 3.1.0
+
+### Browser app
+
+- Rebuilt the page as a full app with Play, Review, Rating and Lab tabs.
+- Board:
+  - drag or click moves, with pieces that slide into place
+  - capture fades, legal-move dots, last-move and check highlights
+  - right-click arrows and marks, and a promotion picker
+  - an original SVG piece set, synthesized move sounds and five board themes
+- Eight bots rated 400–2500 on Arbiter's own scale, with optional clocks,
+  resign/draw/abort, rematch, and resume after a reload.
+- Training mode:
+  - a coach grades each move (best through blunder, plus brilliant, great and
+    miss)
+  - hints, undo and retry, and an evaluation bar
+- Game review after every game:
+  - accuracy, an evaluation graph, counts per move class and key moments
+  - best-move arrows and a comment per move
+  - practice from any position
+- Player rating: Elo starting at 1000, provisional for ten games, with a
+  rating chart, statistics and saved games.
+- Analysis board with a live engine line; PGN import and export; settings;
+  keyboard navigation; a phone layout.
+- Searches run in Web Workers that can be cancelled, with a main-thread
+  fallback. `index.html` is now generated from `web/`.
+
+### Engine
+
+- UCI search runs on a worker thread, so `stop`, `isready`, `ponderhit` and
+  `quit` are answered during a search. `go infinite` holds its best move until
+  `stop`.
+- `go ponder` now parses its clock arguments correctly. After `ponderhit` the
+  normal time budget applies instead of an unlimited search.
+- Seeded 64-bit Zobrist keys: one half indexes the table, the other verifies
+  entries.
+- The clock can no longer interrupt the first iteration, so very short searches
+  return a searched move.
+- Incremental neural accumulators (about 30% more nodes per second with a
+  network).
+- `chooseMove` accepts bot configurations with optional deliberate errors, and
+  table size is configurable per engine.
+
+### Training and testing
+
+- Mini-batch Adam (default) alongside SGD, with `--optimizer`, `--batch-size`
+  and `--weight-decay`.
+- Training labels default to search scores (`--result-weight 0`) at learning
+  rate 0.0001, after a measured comparison showed result-blended labels made
+  play much worse.
+- The promotion gate is a sequential pentanomial SPRT (`--gate-elo0/1`). It
+  stops early and counts capped games as candidate losses. `--gate hoeffding`
+  keeps the old rule.
+- `npm run sprt` tests engine changes against any git commit.
+- A saved Stockfish baseline match is in `docs/benchmarks/`.
+- New tests for the coach, the browser engine client and worker, UCI
+  `stop`/ponder handling and short searches. CI runs on Node 18, 20 and 22.
+
 ## 3.0.0
 
 ### Learning and model use

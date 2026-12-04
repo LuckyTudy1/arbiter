@@ -60,6 +60,25 @@ try {
     assert(/readyok[\s\S]*bestmove [a-h][1-8][a-h][1-8]/.test(liveOut), 'isready then bestmove during an infinite search: ' + liveOut.slice(-200));
     console.log('ok platform: UCI stop/isready during infinite search');
   });
+  // `go ponder` searches without a limit; after ponderhit the normal clock applies.
+  const ponder = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+  let ponderOut = '', hitAt = 0;
+  ponder.stdout.on('data', chunk => {
+    ponderOut += chunk;
+    if (hitAt && /bestmove/.test(ponderOut) && !ponder.answered) { ponder.answered = Date.now() - hitAt; ponder.stdin.end('quit\n'); }
+  });
+  ponder.stdin.write('uci\nposition startpos moves e2e4\ngo ponder wtime 9000 btime 9000\n');
+  setTimeout(() => {
+    assert(!/bestmove/.test(ponderOut), 'no bestmove while pondering');
+    hitAt = Date.now(); ponder.stdin.write('ponderhit\n');
+  }, 700);
+  const ponderTimer = setTimeout(() => { ponder.kill(); }, 8000);
+  ponder.on('exit', code => {
+    clearTimeout(ponderTimer);
+    assert.strictEqual(code, 0, 'ponder search must end after ponderhit: ' + ponderOut.slice(-200));
+    assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
+    console.log('ok platform: go ponder and ponderhit');
+  });
   const output = path.join(dir, 'learning');
   const cliPath = path.resolve(__dirname, '../tools/train.js');
   const args = [cliPath,'--output',output,'--games','2','--arena-games','2','--depth','1','--movetime','2','--max-plies','12','--epochs','1'];

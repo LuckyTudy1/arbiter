@@ -7,11 +7,12 @@
     "arbiter": "./arbiter-engine.js"
   },
   "scripts": {
-    "test": "node tools/sync-browser.js --check && node test/perft.js && node test/engine.js && node test/neural.js && node test/training.js && node test/match.js && node test/platform.js",
+    "test": "node tools/sync-browser.js --check && node test/perft.js && node test/engine.js && node test/neural.js && node test/training.js && node test/match.js && node test/sprt.js && node test/platform.js",
     "start": "node arbiter-engine.js",
     "build": "node tools/sync-browser.js",
     "train": "node tools/train.js",
-    "match": "node tools/match.js"
+    "match": "node tools/match.js",
+    "sprt": "node tools/sprt.js"
   },
   "keywords": [
     "chess",

@@ -3784,7 +3784,7 @@ self.ArbiterConfig = {
   function userSave(name, value) {
     var ok = accounts.save(name, value);
     var u = me();
-    if ((name === 'profile' || name === 'games') && u && u.kind === 'cloud') { clearTimeout(syncTimer); syncTimer = setTimeout(pushToCloud, 1500); }
+    if ((name === 'profile' || name === 'games') && u && u.kind === 'cloud') { clearTimeout(syncTimer); syncTimer = setTimeout(syncCloud, 1500); }
     return ok;
   }
   var toastTimer = null;
@@ -5463,25 +5463,26 @@ self.ArbiterConfig = {
     loadUserData();
     board.userArrows = []; board.userMarks = {};
     board.setEngineArrows([]); board.setBadge(-1);
+    board.setOrientation('w');
     board.setPosition(START_FEN, false);
     renderRatingChip();
     renderPlayers();
     if (!resumeCurrent()) setView('play');
     var u = me();
     if (fresh && u) toast(u.kind === 'guest' ? 'Playing as a guest' : 'Signed in as ' + u.username);
-    if (u && u.kind === 'cloud') syncFromCloud();
+    if (u && u.kind === 'cloud') syncCloud();
   }
   function newPasswordDialog() {
     var input = h('input', { type: 'password', autocomplete: 'new-password', minlength: ACC.MIN_PASSWORD, 'aria-label': 'New password' });
     var err = h('div', { class: 'auth-error', role: 'alert' });
-    var save = h('button', { class: 'btn primary', style: 'font-size:16px;padding:11px' }, ['Save password']);
+    var saveBtn = h('button', { class: 'btn primary', style: 'font-size:16px;padding:11px' }, ['Save password']);
     var m = modal(h('div', { class: 'dialog' }, [h('div', { class: 'hd' }, [h('h3', { text: 'Choose a new password', style: 'font-size:20px' })]),
       h('div', { class: 'bd' }, [h('label', { class: 'field' }, [h('span', { text: 'New password' }), input]), err,
-        h('div', { class: 'row' }, [h('button', { class: 'btn', onclick: function () { m.remove(); } }, ['Later']), save])])]));
-    save.onclick = function () {
-      err.textContent = ''; save.disabled = true;
+        h('div', { class: 'row' }, [h('button', { class: 'btn', onclick: function () { m.remove(); } }, ['Later']), saveBtn])])]));
+    saveBtn.onclick = function () {
+      err.textContent = ''; saveBtn.disabled = true;
       accounts.updatePassword(input.value).then(function () { m.remove(); toast('Password changed'); },
-        function (failure) { err.textContent = failure.message; save.disabled = false; });
+        function (failure) { err.textContent = failure.message; saveBtn.disabled = false; });
     };
     input.focus();
   }
@@ -5490,7 +5491,7 @@ self.ArbiterConfig = {
     stopEngines();
     clearInterval(clockTimer);
     clearTimeout(syncTimer);
-    var flush = u && u.kind === 'cloud' ? pushToCloud() : Promise.resolve();
+    var flush = u && u.kind === 'cloud' ? syncCloud() : Promise.resolve();
     flush.then(function () { return accounts.signOut(); }).then(function () {
       game = null; live = null; view = 0;
       loadUserData();
@@ -5501,30 +5502,37 @@ self.ArbiterConfig = {
       showAuth();
     });
   }
-  // Cloud accounts: merge the server's copy with this browser's, then save both.
-  function syncFromCloud() {
+  // Cloud accounts: fetch the server's copy, merge it with this browser's,
+  // keep the result here and send it back. Merging before every write means a
+  // second device with older data cannot overwrite newer games.
+  var syncing = null;
+  function syncCloud() {
     var u = me();
-    return accounts.pull().then(function (remote) {
+    if (!u || u.kind !== 'cloud') return Promise.resolve();
+    if (syncing) return syncing.then(syncCloud);
+    syncing = accounts.pull().then(function (remote) {
       var now = me();
-      if (!remote || !now || now.id !== u.id) return;
-      var merged = ACC.mergeData({ profile: profile, games: savedGames }, remote.data, C.validProfile, 40);
-      profile = merged.profile; savedGames = merged.games;
-      accounts.save('profile', profile); accounts.save('games', savedGames);
-      renderRatingChip(); renderPlayers();
-      if (currentView === 'profile' || (!game && currentView === 'play')) renderPanel();
-      return pushToCloud();
-    }, accountTrouble);
+      if (!now || now.id !== u.id) return;
+      if (remote) {
+        var merged = ACC.mergeData({ profile: profile, games: savedGames }, remote.data, C.validProfile, 40);
+        var changed = merged.profile !== profile || merged.games.length !== savedGames.length ||
+          merged.games.some(function (g, i) { return g !== savedGames[i]; });
+        if (changed) {
+          profile = merged.profile; savedGames = merged.games;
+          accounts.save('profile', profile); accounts.save('games', savedGames);
+          renderRatingChip(); renderPlayers();
+          if (currentView === 'profile' || (!game && currentView === 'play')) renderPanel();
+        }
+      }
+      return accounts.push({ version: 1, profile: profile, games: savedGames.map(cloudGame) });
+    }).then(null, accountTrouble).then(function () { syncing = null; });
+    return syncing;
   }
   function cloudGame(r) {
     // Reviews are re-run when a game is opened; keep only the summary.
     var c = Object.assign({}, r);
     if (r.review) c.review = { complete: false, summary: r.review.summary || null, playedLike: r.review.playedLike || null };
     return c;
-  }
-  function pushToCloud() {
-    var u = me();
-    if (!u || u.kind !== 'cloud') return Promise.resolve();
-    return accounts.push({ version: 1, profile: profile, games: savedGames.map(cloudGame) }).then(null, accountTrouble);
   }
   function accountTrouble(e) {
     if (!me()) { showAuth('Your session ended. Sign in again to keep saving your games.'); return; }

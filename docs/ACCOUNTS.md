@@ -112,10 +112,13 @@ and only its `data` and `updated_at` columns. Rows are created by a trigger
 when someone signs up, and deleted with the user. Anonymous visitors can only
 ask whether a username is free.
 
-When a player signs in, the app merges the server's copy with the browser's.
-The rating profile with more rated games wins, and games from both copies are
-kept. Changes are sent to the server about a second and a half after each
-game or rating update.
+Syncing happens when a player signs in, about a second and a half after each
+game or rating change, and on sign-out. Each time, the app fetches the
+server's copy, merges it with the browser's and writes the result back. The
+rating profile with more rated games wins, and games from both copies are
+kept, so a device with older data cannot overwrite newer games. If two devices
+each finish a rated game without syncing in between, only one of those two
+rating changes is kept; both games stay in the list.
 
 ## Development
 

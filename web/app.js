@@ -56,7 +56,11 @@
   }
   function fmtScore(score) {
     if (score === null || score === undefined) return '';
-    if (Math.abs(score) > MATE - 200) { var n = Math.ceil((MATE - Math.abs(score)) / 2); return (score > 0 ? '' : '-') + 'M' + n; }
+    if (Math.abs(score) > MATE - 200) {
+      var n = Math.ceil((MATE - Math.abs(score)) / 2);
+      if (n === 0) return score > 0 ? '1-0' : '0-1'; // checkmate on the board
+      return (score > 0 ? '' : '-') + 'M' + n;
+    }
     return (score > 0 ? '+' : '') + (score / 100).toFixed(score >= 1000 || score <= -1000 ? 1 : 2);
   }
   function whiteScore(score, side) { return side === 'w' ? score : -score; }
@@ -613,6 +617,7 @@
     persistCurrent();
     if (game.mode === 'rated' || game.mode === 'training') Sound.start();
     setView('play');
+    boardToTop();
     clearInterval(clockTimer);
     if (game.clock) clockTimer = setInterval(tick, 100);
     afterTurnChange();
@@ -862,15 +867,40 @@
       if (e.best) board.setEngineArrows([{ from: indexOfAlg(e.best.slice(0, 2)), to: indexOfAlg(e.best.slice(2, 4)), color: 'rgba(129,182,76,.85)' }]);
     });
   }
+  var lastEngineLine = '…';
   function renderEngineLine(text) {
-    var el = document.querySelector('.engine-line');
-    if (!el) return;
-    if (text === '…') { el.innerHTML = '<b>…</b>analysing'; return; }
-    var parts = text.split('|');
-    el.innerHTML = '';
-    el.appendChild(h('b', { text: parts[0] }));
-    el.appendChild(document.createTextNode(parts[1] + '  '));
-    el.appendChild(h('span', { style: 'opacity:.6', text: 'depth ' + parts[2] }));
+    lastEngineLine = text;
+    document.querySelectorAll('.engine-line').forEach(function (el) {
+      if (text === '…') { el.innerHTML = '<b>…</b>analysing'; return; }
+      var parts = text.split('|');
+      el.innerHTML = '';
+      el.appendChild(h('b', { text: parts[0] }));
+      el.appendChild(document.createTextNode(parts[1] + '  '));
+      el.appendChild(h('span', { style: 'opacity:.6', text: 'depth ' + parts[2] }));
+    });
+  }
+
+  /* ====================== note under the board ===================== */
+  // Phones and tablets show the review comment, coach feedback or engine line
+  // directly under the board (CSS hides this on desktop, where the panel has it).
+  function updateNote() {
+    var note = $('boardNote'), g = game, content = null;
+    if (!note) return;
+    if (g && currentView === 'review' && reviewTab === 'moves' && g.review && g.review.complete) {
+      content = h('div', { class: 'comment' });
+      fillComment(content);
+    } else if (g && currentView === 'play' && g.mode === 'training') {
+      var verdict = null;
+      if (view === g.moves.length && g.feedback && g.feedback.ply >= g.moves.length - 2) verdict = g.feedback.verdict;
+      else if (view > 0 && g.coach[view - 1]) verdict = g.coach[view - 1];
+      content = verdict ? coachBox(verdict) : h('div', { class: 'note-hint', text: humanTurn() ? 'Your move. Tap Hint if you are stuck.' : botOf(g).name + ' is thinking…' });
+    } else if (g && currentView === 'play' && g.mode === 'analysis' && !g.result) {
+      content = h('div', { class: 'engine-line' });
+    }
+    note.innerHTML = '';
+    note.hidden = !content;
+    if (content) note.appendChild(content);
+    if (content && content.className === 'engine-line') renderEngineLine(lastEngineLine);
   }
 
   /* ============================ eval bar ============================ */
@@ -917,12 +947,22 @@
     updateInteractivity();
     highlightCurrentMove();
     if (currentView === 'review') renderComment();
+    else updateNote();
     if (game.mode === 'analysis' && !game.result) analysePly(ply);
   }
   function highlightCurrentMove() {
     document.querySelectorAll('.mv').forEach(function (el) { el.classList.toggle('cur', +el.dataset.ply === view - 1); });
-    var cur = document.querySelector('.mv.cur');
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    // Keep the current move visible by scrolling the list itself; scrolling
+    // the page would move the board on phones.
+    var cur = document.querySelector('.mv.cur'), list = cur && cur.closest('.moves');
+    if (!list || list.scrollHeight <= list.clientHeight) return;
+    var row = cur.parentNode, top = row.offsetTop, bottom = top + row.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }
+  // On stacked (phone/tablet) layouts, bring the board back into view.
+  function boardToTop() {
+    if (self.matchMedia && self.matchMedia('(max-width: 1100px)').matches && self.scrollY > 0) self.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /* ============================ persistence ========================= */
@@ -983,6 +1023,7 @@
       view = 0;
       showPly(0, false);
       renderPlayers();
+      boardToTop();
     }
     if (!g.review || !g.review.complete) reviewTab = 'summary';
     setView('review');
@@ -1045,6 +1086,7 @@
     else if (currentView === 'profile') renderProfile(panel);
     else if (currentView === 'lab') renderLab(panel);
     highlightCurrentMove();
+    updateNote();
   }
   function lastFinished() { return game && game.result ? game : null; }
   function head(title, sub) { return h('div', { class: 'panel-head' }, [h('div', {}, [h('h2', { text: title }), sub ? h('div', { class: 'sub', text: sub }) : null])]); }
@@ -1098,7 +1140,7 @@
       h('button', { class: 'btn ghost', onclick: importDialog }, ['Import PGN'])
     ]));
     panel.appendChild(body);
-    panel.appendChild(h('div', { class: 'panel-foot' }, [h('button', { class: 'btn primary block', onclick: function () {
+    panel.appendChild(h('div', { class: 'panel-foot dock' }, [h('button', { class: 'btn primary block', onclick: function () {
       var color = setup.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : setup.color;
       startGame({ mode: setup.mode, bot: setup.bot, human: color, tc: setup.tc });
     } }, ['Play'])]));
@@ -1139,11 +1181,26 @@
   }
   function navRow() {
     return h('div', { class: 'navrow' }, [
-      h('button', { html: ICONS.first, 'aria-label': 'First move', onclick: function () { showPly(0, false); } }),
-      h('button', { html: ICONS.prev, 'aria-label': 'Previous move', onclick: function () { showPly(view - 1, true); } }),
-      h('button', { html: ICONS.next, 'aria-label': 'Next move', onclick: function () { showPly(view + 1, true); } }),
-      h('button', { html: ICONS.last, 'aria-label': 'Last move', onclick: function () { showPly(game.moves.length, false); } })
+      h('button', { class: 'first', html: ICONS.first, 'aria-label': 'First move', onclick: function () { navigate(0, false); } }),
+      h('button', { class: 'prev', html: ICONS.prev, 'aria-label': 'Previous move', onclick: function () { navigate(view - 1, true); } }),
+      h('button', { class: 'next', html: ICONS.next, 'aria-label': 'Next move', onclick: function () { navigate(view + 1, true); } }),
+      h('button', { class: 'last', html: ICONS.last, 'aria-label': 'Last move', onclick: function () { navigate(game.moves.length, false); } })
     ]);
+  }
+  function navigate(ply, animate) {
+    if (currentView === 'review' && reviewTab === 'summary') { openMoment(Math.max(0, Math.min(game.moves.length, ply))); return; }
+    showPly(ply, animate);
+  }
+  // A control button: icon plus a label that phones may hide.
+  function ctl(icon, label, onclick, extra) {
+    return h('button', { class: 'btn' + (extra ? ' ' + extra : ''), onclick: onclick, title: label, 'aria-label': label },
+      [h('span', { class: 'ic', html: icon }), label && !/flip/i.test(label) ? h('span', { class: 'lbl', text: label }) : null]);
+  }
+  // The buttons under the panel on desktop; a bar fixed to the bottom of the
+  // screen on phones and tablets, so they stay next to the board.
+  function dock(buttons) {
+    var controls = h('div', { class: 'controls' }, buttons);
+    return h('div', { class: 'dock' + (buttons.length >= 3 ? ' compact' : '') }, [controls, navRow()]);
   }
   function renderGamePanel(panel) {
     var g = game, bot = botOf(g);
@@ -1154,24 +1211,24 @@
     if (g.mode === 'analysis') panel.appendChild(h('div', { class: 'engine-line', html: '<b>…</b>' }));
     panel.appendChild(moveListEl(g.mode === 'training'));
     if (g.mode === 'training' && g.feedback && g.feedback.ply === g.moves.length - 1 || (g.mode === 'training' && g.feedback && g.feedback.ply === g.moves.length - 2)) panel.appendChild(coachBox(g.feedback.verdict));
-    var controls = h('div', { class: 'controls' });
+    var buttons = [];
     if (g.result) {
-      controls.appendChild(h('button', { class: 'btn', onclick: function () { startReview(g); } }, [h('span', { html: ICONS.review }), 'Game review']));
-      controls.appendChild(h('button', { class: 'btn', onclick: function () { game = null; setView('play'); renderPlayers(); } }, [h('span', { html: ICONS.plus }), 'New game']));
+      buttons.push(ctl(ICONS.review, 'Game review', function () { startReview(g); }, 'keep-label'));
+      buttons.push(ctl(ICONS.plus, 'New game', function () { game = null; setView('play'); renderPlayers(); }, 'keep-label'));
     } else if (g.mode === 'analysis') {
-      controls.appendChild(h('button', { class: 'btn', onclick: takeback }, [h('span', { html: ICONS.undo }), 'Undo']));
-      controls.appendChild(h('button', { class: 'btn', onclick: flip }, [h('span', { html: ICONS.flip }), 'Flip']));
-      controls.appendChild(h('button', { class: 'btn', onclick: function () { if (g.moves.length) { g.result = '*'; g.reason = 'analysis'; storeGame(g); startReview(g); } } }, [h('span', { html: ICONS.review }), 'Review']));
+      buttons.push(ctl(ICONS.undo, 'Undo', takeback));
+      buttons.push(ctl(ICONS.flip, 'Flip board', flip));
+      buttons.push(ctl(ICONS.review, 'Review', function () { if (g.moves.length) { g.result = '*'; g.reason = 'analysis'; storeGame(g); startReview(g); } }));
     } else {
       if (g.mode === 'training') {
-        controls.appendChild(h('button', { class: 'btn', onclick: takeback, title: 'Take back' }, [h('span', { html: ICONS.undo }), 'Undo']));
-        controls.appendChild(h('button', { class: 'btn', onclick: showHint, title: 'Hint' }, [h('span', { html: ICONS.bulb }), 'Hint']));
-      } else controls.appendChild(h('button', { class: 'btn', onclick: offerDraw, title: 'Offer a draw' }, [h('span', { html: ICONS.half }), 'Draw']));
-      controls.appendChild(h('button', { class: 'btn', onclick: resign, title: g.moves.length < 2 && g.mode === 'rated' ? 'Abort' : 'Resign' }, [h('span', { html: ICONS.flag }), g.moves.length < 2 && g.mode === 'rated' ? 'Abort' : 'Resign']));
-      controls.appendChild(h('button', { class: 'btn', onclick: flip, title: 'Flip board' }, [h('span', { html: ICONS.flip })]));
+        buttons.push(ctl(ICONS.undo, 'Undo', takeback));
+        buttons.push(ctl(ICONS.bulb, 'Hint', showHint));
+      } else buttons.push(ctl(ICONS.half, 'Draw', offerDraw));
+      var abort = g.moves.length < 2 && g.mode === 'rated';
+      buttons.push(ctl(ICONS.flag, abort ? 'Abort' : 'Resign', resign));
+      buttons.push(ctl(ICONS.flip, 'Flip board', flip));
     }
-    panel.appendChild(controls);
-    panel.appendChild(navRow());
+    panel.appendChild(dock(buttons));
   }
   function coachBox(v) {
     var info = C.CLASSES[v.cls], g = game;
@@ -1222,7 +1279,7 @@
     if (reviewTab === 'summary') renderReviewSummary(panel, g);
     else renderReviewMoves(panel, g);
   }
-  function openMoment(ply) { reviewTab = 'moves'; renderPanel(); showPly(ply, false); }
+  function openMoment(ply) { reviewTab = 'moves'; renderPanel(); showPly(ply, false); boardToTop(); }
   function renderReviewSummary(panel, g) {
     var s = g.review.summary, body = h('div', { class: 'panel-body' });
     function side(color) {
@@ -1251,7 +1308,7 @@
     });
     if (keys.children.length) { body.appendChild(h('div', { class: 'section-label', text: 'Key moments' })); body.appendChild(keys); }
     panel.appendChild(body);
-    panel.appendChild(h('div', { class: 'panel-foot' }, [h('button', { class: 'btn primary block', onclick: function () { openMoment(view || 1); } }, ['Step through the moves'])]));
+    panel.appendChild(h('div', { class: 'panel-foot dock' }, [h('button', { class: 'btn primary block', onclick: function () { openMoment(view || 1); } }, ['Step through the moves'])]));
   }
   function moveNumberLabel(g, i) {
     var startBlack = sideOf(g.startFen) === 'b', number = +g.startFen.split(' ')[5] || 1;
@@ -1263,16 +1320,18 @@
     var graph = evalGraph(g); graph.classList.add('slim');
     panel.appendChild(h('div', { class: 'graph-wrap' }, [graph]));
     panel.appendChild(moveListEl(true));
-    panel.appendChild(h('div', { class: 'controls' }, [
-      h('button', { class: 'btn', onclick: function () { practiceFromHere(g); }, title: 'Play this position against the selected bot with the coach' }, [h('span', { html: ICONS.bulb }), 'Practice']),
-      h('button', { class: 'btn', onclick: function () { copyPgn(g); }, title: 'Copy PGN' }, [h('span', { html: ICONS.copy }), 'PGN']),
-      h('button', { class: 'btn', onclick: flip, title: 'Flip board' }, [h('span', { html: ICONS.flip })])
+    panel.appendChild(dock([
+      ctl(ICONS.bulb, 'Practice', function () { practiceFromHere(g); }, 'keep-label'),
+      ctl(ICONS.copy, 'PGN', function () { copyPgn(g); }),
+      ctl(ICONS.flip, 'Flip board', flip)
     ]));
-    panel.appendChild(navRow());
     renderComment();
   }
   function renderComment() {
-    var el = $('reviewComment');
+    fillComment($('reviewComment'));
+    updateNote();
+  }
+  function fillComment(el) {
     if (!el || !game || !game.review || !game.review.complete) return;
     el.innerHTML = '';
     if (view === 0) { el.appendChild(h('div', { class: 'txt', text: 'Starting position. Use the arrows or click a move to step through the game.' })); return; }

@@ -4,6 +4,33 @@
 
 ### Browser app
 
+- Accounts:
+  - A sign-in screen, with create account, sign in, and play as a guest.
+  - Each account keeps its own rating, games, bot choice and unfinished game;
+    your name replaces "You" on the board.
+  - Device accounts work with no setup. Cloud accounts (Supabase) work across
+    devices once the site has a project: see docs/ACCOUNTS.md and
+    supabase/schema.sql.
+  - The first account in a browser can take over the progress saved there
+    before accounts existed.
+  - Sign out from the Rating page or Settings.
+- Move ratings follow chess.com's Game Review system (docs/REVIEW.md):
+  - Moves are graded by the expected points they give away (1 = a win,
+    0.5 = level, 0 = a loss) instead of by the change in the evaluation, with
+    chess.com's limits: excellent under 0.02, good under 0.05, inaccuracy
+    under 0.10, mistake under 0.20, blunder above.
+  - The curve depends on each player's rating (your rating, the bot's, or an
+    imported game's WhiteElo/BlackElo tags).
+  - Brilliant is a sound piece sacrifice that was not needed to stay
+    crushing; Great is the one move that keeps the result; Miss is failing to
+    punish the opponent's mistake. Players under 1200 get gentler limits.
+  - Great and Brilliant use an extra engine search that leaves the played move
+    out, so the best alternative's score is exact.
+  - A move with only one legal option is always Best; checkmate is Best, not
+    Great.
+- Game review shows a "played like" rating for each side, calibrated with
+  bot-vs-bot games (tools/calibrate-played-like.js). The games list shows it
+  too.
 - Phones and tablets:
   - The page no longer scrolls down after each move. The move list scrolls
     on its own instead.

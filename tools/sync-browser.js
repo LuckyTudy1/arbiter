@@ -13,7 +13,7 @@ const core = engine.slice(engine.indexOf('function ChessCore('), engine.indexOf(
 const learning = require('../training.js').toString();
 // The page's own engine only validates moves and acts as a fallback; workers search.
 const engineBlock = core + '\n\n' + learning + '\n\nChessCore(undefined, { ttBits: 16 });';
-const appFiles = ['web/pieces.js', 'web/coach.js', 'web/engine-client.js', 'web/app.js', 'web/training-ui.js'];
+const appFiles = ['web/config.js', 'web/pieces.js', 'web/coach.js', 'web/accounts.js', 'web/engine-client.js', 'web/app.js', 'web/training-ui.js'];
 const appBlock = appFiles.map(file => '/* ---- ' + file + ' ---- */\n' + read(file)).join('\n');
 const style = read('web/app.css');
 

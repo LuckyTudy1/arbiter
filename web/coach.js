@@ -47,39 +47,82 @@
   };
   var CLASS_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
+  /* ---------- expected points ----------
+     Moves are graded the way chess.com's Classification V2 describes it: by
+     how many expected points (1 = a sure win, 0.5 = even, 0 = a sure loss) a
+     move gives away compared with the best move. Expected points depend on
+     the evaluation and on the player's rating, because stronger players turn
+     an advantage into a win more reliably. chess.com does not publish its
+     curve; ours scales the slope of the win-percentage curve above from 0.8
+     (800 and below) to 1.1 (2600 and above), and an unknown rating uses 1.
+     Accuracy keeps the fixed curve (winPercent), so it does not change with
+     the rating. */
+  function ratingSlope(rating) {
+    if (typeof rating !== 'number' || !isFinite(rating)) return 1;
+    return Math.max(0.8, Math.min(1.1, 0.8 + 0.2 * (rating - 800) / 1200));
+  }
+  function expectedPoints(cp, rating) {
+    if (cp >= MATE_THRESHOLD) return 1;
+    if (cp <= -MATE_THRESHOLD) return 0;
+    var c = Math.max(-1500, Math.min(1500, cp));
+    return 1 / (1 + Math.exp(-0.00368208 * ratingSlope(rating) * c));
+  }
+  // Upper limits of expected points lost for each class (chess.com's table),
+  // and the expected points that count as a winning, losing or crushing position.
+  var EXPECTED = { best: 0.001, excellent: 0.02, good: 0.05, inaccuracy: 0.10, mistake: 0.20, winning: 0.75, losing: 0.25, crushing: 0.90 };
+  function outcomeOf(ep) { return ep >= EXPECTED.winning ? 1 : ep <= EXPECTED.losing ? -1 : 0; }
+
   /* Classify one move. All scores are centipawns from the mover's point of view.
      info: {
-       bestScore     score of the position before the move (engine best line)
-       playedScore   score after the played move (negated opponent score)
+       bestScore     score of the position before the move (the engine's best line)
+       playedScore   score after the played move (the negated opponent score)
        isBest        the played move is the engine's best move
-       secondScore   upper bound on the next-best move (optional)
+       secondScore   exact score of the best move other than the played one
+                     (a search that excludes the played move), when known
+       legalCount    number of legal moves (1 means the move was forced)
+       rating        the mover's rating, for the expected-points curve
        book          the move is in the opening book
-       sacrifice     the moved piece can be won by the opponent (SEE loss >= a minor)
-       opponentErred the opponent's previous move was a mistake or blunder
-     } */
+       sacrifice     the move gives up at least a piece's worth of material
+       opponentErred the opponent's previous move was a mistake, miss or blunder
+       mates         the move gives checkmate (then it is Best, never Great)
+     }
+     Brilliant: a sound piece sacrifice. It is the best or an excellent move,
+       the position afterwards is not bad, and the player would not have been
+       crushing anyway with the best other move.
+     Great: the best move when every other move changes the outcome (winning
+       to not winning, or holding to losing) and gives away at least 0.10.
+     Miss: a mistake or blunder that throws away a winning position the
+       opponent's error had just offered.
+     Players rated under 1200 get gentler limits for Brilliant and Great. */
   function classifyMove(info) {
+    var rating = info.rating;
     var before = winPercent(info.bestScore);
     var after = info.isBest ? before : Math.min(before, winPercent(info.playedScore));
     var drop = Math.max(0, before - after);
+    var epBefore = expectedPoints(info.bestScore, rating);
+    var epAfter = info.isBest ? epBefore : Math.min(epBefore, expectedPoints(info.playedScore, rating));
+    var loss = Math.max(0, epBefore - epAfter);
+    var hasSecond = typeof info.secondScore === 'number' && isFinite(info.secondScore);
+    var epSecond = hasSecond ? Math.min(epBefore, expectedPoints(info.secondScore, rating)) : null;
+    var newer = typeof rating === 'number' && rating < 1200;
+    var forced = info.legalCount === 1;
     var cls;
     if (info.book) cls = 'book';
-    else if (info.isBest || drop < 1) cls = 'best';
-    else if (drop < 3) cls = 'excellent';
-    else if (drop < 6) cls = 'good';
-    else if (drop < 11) cls = 'inaccuracy';
-    else if (drop < 20) cls = 'mistake';
+    else if (forced || info.isBest || loss < EXPECTED.best) cls = 'best';
+    else if (loss < EXPECTED.excellent) cls = 'excellent';
+    else if (loss < EXPECTED.good) cls = 'good';
+    else if (loss < EXPECTED.inaccuracy) cls = 'inaccuracy';
+    else if (loss < EXPECTED.mistake) cls = 'mistake';
     else cls = 'blunder';
 
-    if (cls === 'best' || cls === 'excellent') {
-      // A sound sacrifice that keeps a good position, unless the game was already won.
-      if (info.sacrifice && after >= 45 && before < 97) cls = 'brilliant';
-      // The only good move: every alternative is clearly worse.
-      else if (info.isBest && info.secondScore !== undefined && info.secondScore !== null &&
-               before - winPercent(info.secondScore) >= 12 && before < 97 && after > 30) cls = 'great';
+    if (!forced && (cls === 'best' || cls === 'excellent')) {
+      var withoutIt = hasSecond ? epSecond : epBefore;
+      if (info.sacrifice && epAfter >= (newer ? 0.40 : 0.45) && withoutIt < EXPECTED.crushing) cls = 'brilliant';
+      else if (cls === 'best' && !info.mates && hasSecond && epBefore - epSecond >= (newer ? 0.08 : 0.10) && outcomeOf(epSecond) < outcomeOf(epBefore)) cls = 'great';
     }
-    // Missing a chance the opponent just offered.
-    if ((cls === 'mistake' || cls === 'blunder') && info.opponentErred && before >= 60) cls = 'miss';
-    return { cls: cls, drop: drop, winBefore: before, winAfter: after, accuracy: moveAccuracy(before, after) };
+    if ((cls === 'mistake' || cls === 'blunder') && info.opponentErred && outcomeOf(epBefore) === 1 && outcomeOf(epAfter) < 1) cls = 'miss';
+    return { cls: cls, drop: drop, loss: loss, forced: forced, epBefore: epBefore, epAfter: epAfter, epSecond: epSecond,
+      winBefore: before, winAfter: after, accuracy: moveAccuracy(before, after) };
   }
 
   function summarize(moves) {
@@ -92,9 +135,39 @@
       if (m.cls !== 'book') side.accuracies.push(m.accuracy);
     });
     return {
-      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies) },
-      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies) }
+      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies), moves: sides.w.accuracies.length },
+      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies), moves: sides.b.accuracies.length }
     };
+  }
+
+  /* ---------- "played like" ----------
+     The rating on Arbiter's scale that one side's play in a game resembles.
+     tools/calibrate-played-like.js made the bots play each other (120 games),
+     reviewed the games the way the app does, and fitted these knots:
+     estimate = center + w * (knots(accuracy) - center), with
+     w = moves / (moves + shrink), so short games are pulled toward the middle
+     of the scale. The fit weighs each game's error and each bot's average
+     equally (see the tool). Accuracy outside the knots is treated as the end knot.
+     Fewer than PLAYED_LIKE.minMoves moves after the book give no estimate. */
+  var PLAYED_LIKE = {
+    knots: [[35, -25], [50, 225], [60, 575], [70, 925], [78, 1150], [84, 1400], [89, 1725], [93, 1925], [96, 2250], [98.5, 2700]],
+    center: 1200, shrink: 10, minMoves: 5, min: 100, max: 2800, step: 50
+  };
+  function playedLike(side) {
+    if (!side || side.accuracy === null || side.accuracy === undefined || !isFinite(side.accuracy)) return null;
+    var moves = side.moves;
+    if (moves === undefined && side.counts) {
+      moves = 0;
+      Object.keys(side.counts).forEach(function (k) { if (k !== 'book') moves += side.counts[k]; });
+    }
+    if (!(moves >= PLAYED_LIKE.minMoves)) return null;
+    var k = PLAYED_LIKE.knots, acc = Math.max(k[0][0], Math.min(k[k.length - 1][0], side.accuracy)), i = 1;
+    while (i < k.length - 1 && acc > k[i][0]) i++;
+    var raw = k[i - 1][1] + (acc - k[i - 1][0]) * (k[i][1] - k[i - 1][1]) / (k[i][0] - k[i - 1][0]);
+    var weight = moves / (moves + PLAYED_LIKE.shrink);
+    var estimate = PLAYED_LIKE.center + (raw - PLAYED_LIKE.center) * weight;
+    estimate = Math.max(PLAYED_LIKE.min, Math.min(PLAYED_LIKE.max, estimate));
+    return Math.round(estimate / PLAYED_LIKE.step) * PLAYED_LIKE.step;
   }
 
   // A short, factual sentence about a reviewed move.
@@ -103,7 +176,7 @@
     if (entry.cls === 'best') text += 'the best move.';
     else if (entry.cls === 'book') text += 'a book move.';
     else if (entry.cls === 'brilliant') text += 'brilliant: a sound sacrifice.';
-    else if (entry.cls === 'great') text += 'a great move: the only one that keeps the advantage.';
+    else if (entry.cls === 'great') text += 'a great move: every other move gives away much more.';
     else if (entry.cls === 'miss') text += 'a miss. The opponent’s error went unpunished.';
     else if (entry.cls === 'excellent' || entry.cls === 'good') text += c.label.toLowerCase() + '.';
     else text += (/^[aeiou]/i.test(c.label) ? 'an ' : 'a ') + c.label.toLowerCase() + '.';
@@ -276,6 +349,8 @@
   var api = {
     winPercent: winPercent, moveAccuracy: moveAccuracy, gameAccuracy: gameAccuracy,
     CLASSES: CLASSES, CLASS_ORDER: CLASS_ORDER, classifyMove: classifyMove, summarize: summarize, describe: describe,
+    PLAYED_LIKE: PLAYED_LIKE, playedLike: playedLike,
+    expectedPoints: expectedPoints, ratingSlope: ratingSlope, EXPECTED: EXPECTED, outcomeOf: outcomeOf,
     openingName: openingName, START_RATING: START_RATING, expected: expected, kFactor: kFactor, rate: rate,
     newProfile: newProfile, applyResult: applyResult, validProfile: validProfile,
     BOTS: BOTS, botById: botById, TIME_CONTROLS: TIME_CONTROLS, formatClock: formatClock, engineBudget: engineBudget,

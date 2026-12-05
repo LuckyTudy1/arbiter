@@ -22,7 +22,8 @@ const accs = [100, 100, 100, 100, 10];
 assert(C.gameAccuracy(accs) < accs.reduce((a, b) => a + b) / accs.length);
 assert.strictEqual(C.gameAccuracy([]), null);
 
-// Classification thresholds on the mover's win-percentage drop.
+// Classification: expected points lost against the best move, with
+// chess.com's limits (0.02 / 0.05 / 0.10 / 0.20).
 const cls = info => C.classifyMove(Object.assign({ bestScore: 0, playedScore: 0, isBest: false }, info)).cls;
 assert.strictEqual(cls({ isBest: true }), 'best');
 assert.strictEqual(cls({ book: true, playedScore: -500 }), 'book');
@@ -31,11 +32,42 @@ assert.strictEqual(cls({ playedScore: -45 }), 'good');
 assert.strictEqual(cls({ playedScore: -80 }), 'inaccuracy');
 assert.strictEqual(cls({ playedScore: -160 }), 'mistake');
 assert.strictEqual(cls({ playedScore: -600 }), 'blunder');
+near(C.expectedPoints(0), 0.5, 1e-12, 'even is half a point');
+near(C.expectedPoints(E.MATE - 5), 1, 0, 'mate for the mover');
+assert(C.expectedPoints(300, 2400) > C.expectedPoints(300, 1000), 'the same edge is worth more to a stronger player');
+assert.strictEqual(C.ratingSlope(undefined), 1);
+// Hanging a piece in an even position is a blunder at every rating.
+[400, 800, 1200, 2000, 2800].forEach(r => assert.strictEqual(cls({ playedScore: -320, rating: r }), 'blunder', 'piece blunder at ' + r));
+// Losing two pawns of a big advantage costs a weaker player less.
+const lossAt = r => C.classifyMove({ bestScore: 600, playedScore: 400, isBest: false, rating: r }).loss;
+assert(lossAt(800) !== lossAt(2400));
+// A forced move is never graded down, and is not great or brilliant.
+assert.strictEqual(cls({ legalCount: 1, playedScore: -400 }), 'best');
+assert.strictEqual(cls({ legalCount: 1, isBest: true, bestScore: 100, secondScore: -900, sacrifice: true }), 'best');
+// Miss: throwing away a winning position the opponent had just offered.
 assert.strictEqual(cls({ bestScore: 300, playedScore: -200, opponentErred: true }), 'miss');
+assert.strictEqual(cls({ bestScore: 300, playedScore: -200 }), 'blunder', 'no miss without an opponent error');
+assert.strictEqual(cls({ bestScore: 900, playedScore: 450, opponentErred: true }), 'mistake', 'still winning afterwards: not a miss');
+// Brilliant: a sound piece sacrifice, not in a bad position afterwards, and
+// not crushing anyway with the best other move.
 assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 80, playedScore: 80 }), 'brilliant');
-assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 2000, playedScore: 2000 }), 'best', 'no brilliancy when already winning');
-assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -200 }), 'great');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 80, secondScore: 20 }), 'brilliant');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 2000, playedScore: 2000 }), 'best', 'no brilliancy when already crushing');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 900, secondScore: 700 }), 'best', 'crushing anyway without the sacrifice');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: -150, playedScore: -150 }), 'best', 'a sacrifice that leaves a bad position');
+assert.strictEqual(cls({ sacrifice: true, bestScore: 80, playedScore: -100 }), 'mistake', 'an unsound sacrifice');
+// Great: the best move when every alternative changes the outcome.
+assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -400 }), 'great', 'only move that holds');
+assert.strictEqual(cls({ isBest: true, bestScore: 450, secondScore: 50 }), 'great', 'only move that keeps the win');
+assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -200 }), 'best', 'the alternative still holds');
+assert.strictEqual(cls({ isBest: true, bestScore: 1200, secondScore: 500 }), 'best', 'still winning either way');
 assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: 120 }), 'best');
+assert.strictEqual(cls({ isBest: true, bestScore: 150 }), 'best', 'no great without an exact second score');
+assert.strictEqual(cls({ isBest: true, bestScore: 29900, secondScore: 0 }), 'great', 'the only mate, when every other move loses');
+assert.strictEqual(cls({ isBest: true, bestScore: 29900, secondScore: 0, mates: true }), 'best', 'checkmate itself is best, not great');
+// Newer players get gentler limits for great moves.
+assert.strictEqual(cls({ isBest: true, bestScore: 420, secondScore: 270, rating: 2400 }), 'best');
+assert.strictEqual(cls({ isBest: true, bestScore: 420, secondScore: 270, rating: 900 }), 'great');
 // A move better than the engine's own estimate is never penalised.
 assert.strictEqual(cls({ bestScore: 0, playedScore: 40 }), 'best');
 
@@ -51,6 +83,27 @@ assert.strictEqual(C.describe({ cls: 'mistake', san: 'Qh5', bestSan: 'Nf3' }), '
 assert.strictEqual(C.describe({ cls: 'excellent', san: 'Nf3', bestSan: 'Nc3' }), 'Nf3 is excellent. Best was Nc3.');
 assert.strictEqual(C.describe({ cls: 'inaccuracy', san: 'a3', bestSan: 'd4' }), 'a3 is an inaccuracy. Best was d4.');
 C.CLASS_ORDER.forEach(name => assert(C.CLASSES[name] && C.CLASSES[name].symbol.length <= 2, 'class ' + name));
+assert.strictEqual(summary.w.moves, 1, 'moves counts only non-book moves');
+
+// "Played like": rises with accuracy, stays on the scale, needs enough moves,
+// and pulls short games toward the middle of the scale.
+const PL = C.PLAYED_LIKE;
+let previous = -Infinity;
+for (let acc = 0; acc <= 100; acc += 0.5) {
+  const r = C.playedLike({ accuracy: acc, moves: 40 });
+  assert(r >= previous, 'played like never falls as accuracy rises (' + acc + ')');
+  assert(r >= PL.min && r <= PL.max && r % PL.step === 0, 'played like on the scale: ' + r);
+  previous = r;
+}
+assert(C.playedLike({ accuracy: 99.5, moves: 40 }) >= 2300, 'near-perfect play rates as a strong bot');
+assert(C.playedLike({ accuracy: 45, moves: 40 }) <= 500, 'very inaccurate play rates as a beginner');
+assert.strictEqual(C.playedLike({ accuracy: 95, moves: PL.minMoves - 1 }), null, 'too few moves');
+assert.strictEqual(C.playedLike({ accuracy: null, moves: 30 }), null);
+assert.strictEqual(C.playedLike(null), null);
+const shortGame = C.playedLike({ accuracy: 99, moves: PL.minMoves }), longGame = C.playedLike({ accuracy: 99, moves: 60 });
+assert(shortGame < longGame && shortGame > PL.center, 'short games are shrunk toward the centre');
+assert.strictEqual(C.playedLike({ accuracy: 88, counts: { best: 20, book: 6, mistake: 4 } }), C.playedLike({ accuracy: 88, moves: 24 }),
+  'move count can come from the class counts of older reviews');
 
 // Opening names use the longest matching prefix.
 assert.strictEqual(C.openingName(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']), 'Ruy Lopez: Morphy Defense');

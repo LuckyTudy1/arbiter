@@ -37,3 +37,31 @@ npm run sprt -- --new candidate.js --base-ref <commit> --movetime 40 \
 
 Neither change showed a gain, so neither is in the engine. A change is merged
 only when the test accepts H1.
+
+## "Played like" calibration
+
+```sh
+node tools/calibrate-played-like.js --games 8 --jobs 4 --max-plies 200 --out calib.json
+node tools/calibrate-played-like.js --fit docs/benchmarks/played-like-calibration.json
+```
+
+120 bot-vs-bot games (each bot against itself and the next bot up, 8 games
+per pairing, colours alternating), each reviewed at 600 ms per position like
+the app's "standard" review. Games still going at 200 plies count as draws.
+The per-side accuracy behind the "played like" table in `web/coach.js` is in
+`played-like-calibration.json`; [REVIEW.md](../REVIEW.md#played-like)
+explains the fit.
+
+| Bot | Rating | Sides | Accuracy (mean ± sd) | Median |
+| --- | --- | --- | --- | --- |
+| Pip | 400 | 24 | 54.8 ± 14.9 | 56.0 |
+| Juniper | 700 | 32 | 72.7 ± 12.6 | 74.0 |
+| Marlow | 1000 | 32 | 79.4 ± 13.1 | 82.2 |
+| Sloane | 1300 | 32 | 80.5 ± 14.0 | 84.4 |
+| Viktor | 1600 | 32 | 84.4 ± 7.5 | 85.4 |
+| Ingrid | 1900 | 32 | 85.8 ± 10.9 | 90.2 |
+| Orion | 2200 | 32 | 91.5 ± 8.3 | 95.4 |
+| Arbiter | 2500 | 24 | 98.9 ± 1.1 | 99.3 |
+
+Arbiter's own games score so high partly because the reviewer is the same
+engine, which agrees with its own choices.

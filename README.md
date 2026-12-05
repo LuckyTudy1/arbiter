@@ -8,7 +8,7 @@ external engine code. Runs in a browser, as a UCI engine, or as a library.
 ### [▶ Play Arbiter in your browser](https://luckytudy1.github.io/arbiter/)
 
 <p>
-  <a href="https://luckytudy1.github.io/arbiter/"><img src="docs/screenshots/review-desktop.png" alt="Game review on a computer: the board with a blunder marked and the best move shown as an arrow, next to the move list and evaluation graph" width="66%"></a>
+  <a href="https://luckytudy1.github.io/arbiter/"><img src="docs/screenshots/review-desktop.png" alt="Game review on a computer: each side's accuracy and played-like rating, the evaluation graph and the count of each move class, from brilliant to blunder" width="66%"></a>
   <a href="https://luckytudy1.github.io/arbiter/"><img src="docs/screenshots/review-phone.png" alt="Game review on a phone: the move comment under the board and the review buttons in a bar at the bottom" width="28%"></a>
 </p>
 

@@ -1,0 +1,3854 @@
+{
+ "options": {
+  "games": 8,
+  "jobs": 4,
+  "reviewMs": 600,
+  "maxPlies": 200,
+  "out": "calib.json",
+  "fit": null,
+  "bots": null,
+  "worker": false
+ },
+ "games": [
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1/2-1/2",
+   "plies": 78,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 33,
+     "accuracy": 98.54090119562454,
+     "acpl": 3.5732323232323235,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 33,
+     "accuracy": 99.60426273598051,
+     "acpl": 0.9570707070707071,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1-0",
+   "plies": 133,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 1,
+     "moves": 61,
+     "accuracy": 99.34376575913204,
+     "acpl": 2.4344262295081958,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 60,
+     "accuracy": 96.49461494467891,
+     "acpl": 34.89097222222222,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 142,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 65,
+     "accuracy": 97.43522053149708,
+     "acpl": 32.74551282051282,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 1,
+     "moves": 65,
+     "accuracy": 99.73263169322267,
+     "acpl": 1.204487179487179,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 138,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 63,
+     "accuracy": 95.84220624905771,
+     "acpl": 52.989417989417994,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 1,
+     "moves": 63,
+     "accuracy": 99.82663127569876,
+     "acpl": 1.2070105820105814,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 94,
+     "accuracy": 99.1024097685731,
+     "acpl": 2.2836879432624113,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 94,
+     "accuracy": 98.86438727323036,
+     "acpl": 2.9157801418439706,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1/2-1/2",
+   "plies": 148,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 68,
+     "accuracy": 99.22368025289038,
+     "acpl": 1.8841911764705883,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 68,
+     "accuracy": 99.32208562257344,
+     "acpl": 1.6433823529411764,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 168,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 78,
+     "accuracy": 95.93679050691965,
+     "acpl": 25.360042735042732,
+     "blunders": 0,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 78,
+     "accuracy": 99.42528297176486,
+     "acpl": 17.428952991452988,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 92,
+     "accuracy": 98.29869313797232,
+     "acpl": 5.368206521739131,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0.5,
+     "moves": 92,
+     "accuracy": 99.26996159931502,
+     "acpl": 2.3428442028985508,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 129,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 59,
+     "accuracy": 99.96749031144537,
+     "acpl": 1.2846045197740097,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 58,
+     "accuracy": 97.65697465707436,
+     "acpl": 36.08045977011494,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "arbiter",
+   "result": "1-0",
+   "plies": 159,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 1,
+     "moves": 75,
+     "accuracy": 99.52593646378429,
+     "acpl": 2.0594444444444417,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 74,
+     "accuracy": 96.85664362046006,
+     "acpl": 14.462837837837839,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 118,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 53,
+     "accuracy": 95.36330222357597,
+     "acpl": 51.25078616352201,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 53,
+     "accuracy": 99.605192948001,
+     "acpl": 1.2547169811320775,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 106,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 47,
+     "accuracy": 96.07948070270669,
+     "acpl": 38.95567375886525,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 47,
+     "accuracy": 99.90788962417449,
+     "acpl": 0.2898936170212766,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 87,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 39,
+     "accuracy": 99.53177963341452,
+     "acpl": 1.2200854700854702,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 37,
+     "accuracy": 93.31950584239507,
+     "acpl": 67.48873873873876,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "arbiter",
+   "result": "0-1",
+   "plies": 84,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 35,
+     "accuracy": 86.91864101987525,
+     "acpl": 80.69880952380952,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 35,
+     "accuracy": 99.30846921679131,
+     "acpl": 1.7119047619047625,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 153,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 72,
+     "accuracy": 99.36298091054175,
+     "acpl": 5.421296296296296,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 71,
+     "accuracy": 96.93939463496613,
+     "acpl": 18.788732394366196,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 126,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 58,
+     "accuracy": 77.97016972214499,
+     "acpl": 59.547413793103445,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 58,
+     "accuracy": 95.07464799997379,
+     "acpl": 73.15876436781609,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 61,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 25,
+     "accuracy": 99.63982988203298,
+     "acpl": 6.628333333333334,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 24,
+     "accuracy": 87.91209900158337,
+     "acpl": 111.28125,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 94,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 42,
+     "accuracy": 91.24019302933814,
+     "acpl": 33.93154761904761,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 42,
+     "accuracy": 99.82199004980393,
+     "acpl": 24.97718253968254,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "1/2-1/2",
+   "plies": 90,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0.5,
+     "moves": 40,
+     "accuracy": 97.41080138134845,
+     "acpl": 6.066666666666666,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0.5,
+     "moves": 39,
+     "accuracy": 97.08422428400542,
+     "acpl": 7.254273504273505,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 92,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 41,
+     "accuracy": 86.61410071066315,
+     "acpl": 54.674796747967484,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 41,
+     "accuracy": 96.00506434243911,
+     "acpl": 34.54166666666667,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 109,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 50,
+     "accuracy": 97.42340953118118,
+     "acpl": 34.90416666666667,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 49,
+     "accuracy": 91.52905011927649,
+     "acpl": 64.13775510204081,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "arbiter",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 153,
+   "sides": [
+    {
+     "bot": "arbiter",
+     "rating": 2500,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 71,
+     "accuracy": 98.94857159380146,
+     "acpl": 2.637323943661972,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2500,
+     "score": 0,
+     "moves": 70,
+     "accuracy": 96.43677181547916,
+     "acpl": 37.461309523809526,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 114,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 51,
+     "accuracy": 92.10818037558613,
+     "acpl": 41.529411764705884,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 51,
+     "accuracy": 97.73762273182186,
+     "acpl": 21.067810457516345,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 120,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 54,
+     "accuracy": 92.99141627164607,
+     "acpl": 64.17052469135803,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 97.42118601809808,
+     "acpl": 31.06327160493826,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 88,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 39,
+     "accuracy": 75.61862297482773,
+     "acpl": 56.7724358974359,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 39,
+     "accuracy": 92.48837278983747,
+     "acpl": 19.68482905982906,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 68,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 28,
+     "accuracy": 87.90244188813713,
+     "acpl": 103.70386904761907,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 28,
+     "accuracy": 97.54044787689523,
+     "acpl": 5.87797619047619,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "orion",
+   "result": "1-0",
+   "plies": 139,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 64,
+     "accuracy": 89.88372109387404,
+     "acpl": 29.348307291666664,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 63,
+     "accuracy": 66.19122143685212,
+     "acpl": 44.66203703703704,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 74,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 31,
+     "accuracy": 89.79657671266554,
+     "acpl": 110.79301075268816,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 1,
+     "moves": 31,
+     "accuracy": 98.45405651000351,
+     "acpl": 54.34005376344086,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "orion",
+   "result": "0-1",
+   "plies": 90,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 39,
+     "accuracy": 65.33113656616264,
+     "acpl": 103.08760683760683,
+     "blunders": 3,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 39,
+     "accuracy": 70.62482644856934,
+     "acpl": 37.81410256410256,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "orion",
+   "result": "1/2-1/2",
+   "plies": 61,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0.5,
+     "moves": 26,
+     "accuracy": 96.63526984347749,
+     "acpl": 8.375,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 0.5,
+     "moves": 25,
+     "accuracy": 95.99493644004978,
+     "acpl": 9.8,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 53,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 21,
+     "accuracy": 99.8993283280169,
+     "acpl": 50.96626984126984,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 20,
+     "accuracy": 88.95175100296139,
+     "acpl": 239.36875,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 70,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 29,
+     "accuracy": 90.22115476158532,
+     "acpl": 82.76724137931035,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 29,
+     "accuracy": 99.09758693318597,
+     "acpl": 8.235632183908056,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 127,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 59,
+     "accuracy": 90.35509519185379,
+     "acpl": 24.107344632768363,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0,
+     "moves": 57,
+     "accuracy": 92.24119802334005,
+     "acpl": 74.4795321637427,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "orion",
+   "black": "ingrid",
+   "result": "1/2-1/2",
+   "plies": 193,
+   "sides": [
+    {
+     "bot": "orion",
+     "rating": 2200,
+     "opponent": 1900,
+     "score": 0.5,
+     "moves": 92,
+     "accuracy": 88.76511618379402,
+     "acpl": 21.8588088768116,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 2200,
+     "score": 0.5,
+     "moves": 91,
+     "accuracy": 92.75813855935971,
+     "acpl": 23.01659798534798,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 96,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 42,
+     "accuracy": 86.90388782959779,
+     "acpl": 105.35416666666667,
+     "blunders": 3,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 42,
+     "accuracy": 91.02374468365915,
+     "acpl": 82.49007936507935,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 109,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 49,
+     "accuracy": 92.09435281724357,
+     "acpl": 93.18622448979592,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 48,
+     "accuracy": 90.42768665799878,
+     "acpl": 113.70746527777777,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 180,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 84,
+     "accuracy": 85.99211220512359,
+     "acpl": 66.8516865079365,
+     "blunders": 3,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 84,
+     "accuracy": 89.34668211859702,
+     "acpl": 49.73065476190476,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 136,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 63,
+     "accuracy": 66.95057473410807,
+     "acpl": 77.91534391534391,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 63,
+     "accuracy": 68.79628195619009,
+     "acpl": 113.78174603174604,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "1/2-1/2",
+   "plies": 128,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0.5,
+     "moves": 58,
+     "accuracy": 87.14202563499889,
+     "acpl": 51.24479166666666,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0.5,
+     "moves": 58,
+     "accuracy": 82.7201854821908,
+     "acpl": 54.017780172413794,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 71,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 30,
+     "accuracy": 90.42146974088108,
+     "acpl": 47.44027777777778,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 29,
+     "accuracy": 83.18830149394205,
+     "acpl": 118.19540229885058,
+     "blunders": 1,
+     "mistakes": 3,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 114,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 51,
+     "accuracy": 88.85859855572753,
+     "acpl": 87.88562091503267,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 51,
+     "accuracy": 95.19285795045835,
+     "acpl": 68.52777777777779,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 151,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 69,
+     "accuracy": 75.6710512210595,
+     "acpl": 87.56340579710145,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 69,
+     "accuracy": 77.03333749084017,
+     "acpl": 94.50181159420292,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 55,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 23,
+     "accuracy": 99.20056240875735,
+     "acpl": 4.101449275362318,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 22,
+     "accuracy": 87.37204057808506,
+     "acpl": 141.8409090909091,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 80,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 34,
+     "accuracy": 70.64293843079017,
+     "acpl": 134.07720588235293,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 35,
+     "accuracy": 90.95971808886983,
+     "acpl": 64.42380952380951,
+     "blunders": 0,
+     "mistakes": 2,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 199,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 95,
+     "accuracy": 83.80004991773183,
+     "acpl": 62.611842105263165,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 94,
+     "accuracy": 70.2454357609017,
+     "acpl": 75.37987588652481,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "ingrid",
+   "result": "0-1",
+   "plies": 110,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 0,
+     "moves": 49,
+     "accuracy": 86.1716992222808,
+     "acpl": 60.79761904761905,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 49,
+     "accuracy": 91.31911929297777,
+     "acpl": 21.7312925170068,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "ingrid",
+   "result": "1-0",
+   "plies": 139,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 64,
+     "accuracy": 80.74761541362923,
+     "acpl": 107.76953124999999,
+     "blunders": 2,
+     "mistakes": 3,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 63,
+     "accuracy": 62.686043995471785,
+     "acpl": 66.97222222222221,
+     "blunders": 3,
+     "mistakes": 3,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 27,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 8,
+     "accuracy": 82.54002222221706,
+     "acpl": 75.01041666666667,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 8,
+     "accuracy": 63.63514065375392,
+     "acpl": 244.49479166666666,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "ingrid",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 98,
+   "sides": [
+    {
+     "bot": "ingrid",
+     "rating": 1900,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 43,
+     "accuracy": 75.6988186424609,
+     "acpl": 153.46511627906975,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1900,
+     "score": 1,
+     "moves": 44,
+     "accuracy": 88.68271783777621,
+     "acpl": 138.87878787878788,
+     "blunders": 1,
+     "mistakes": 3,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 72,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 31,
+     "accuracy": 81.4542388787554,
+     "acpl": 125.92338709677422,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 31,
+     "accuracy": 88.59417755112617,
+     "acpl": 74.52956989247313,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 59,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 24,
+     "accuracy": 93.60401714704018,
+     "acpl": 20.539930555555557,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 23,
+     "accuracy": 84.47133102026001,
+     "acpl": 83.5018115942029,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 141,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 66,
+     "accuracy": 81.4330389898524,
+     "acpl": 74.59154040404042,
+     "blunders": 4,
+     "mistakes": 0,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 65,
+     "accuracy": 81.74324799591695,
+     "acpl": 96.02307692307691,
+     "blunders": 6,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 151,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 71,
+     "accuracy": 85.3950005557848,
+     "acpl": 43.892605633802816,
+     "blunders": 3,
+     "mistakes": 1,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 70,
+     "accuracy": 83.75913898660824,
+     "acpl": 55.04702380952381,
+     "blunders": 5,
+     "mistakes": 2,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 131,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 61,
+     "accuracy": 64.97858457387983,
+     "acpl": 42.05532786885246,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 60,
+     "accuracy": 78.52228807785477,
+     "acpl": 68.29513888888889,
+     "blunders": 4,
+     "mistakes": 1,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 64,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 27,
+     "accuracy": 77.33092381369553,
+     "acpl": 93.97376543209876,
+     "blunders": 2,
+     "mistakes": 3,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 27,
+     "accuracy": 87.72846427860893,
+     "acpl": 39.645061728395056,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 38,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 15,
+     "accuracy": 79.96561992422346,
+     "acpl": 291.5555555555556,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 15,
+     "accuracy": 97.82490211898194,
+     "acpl": 77.08611111111112,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 116,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 53,
+     "accuracy": 89.42195637168248,
+     "acpl": 93.83490566037736,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 53,
+     "accuracy": 92.25738339852592,
+     "acpl": 65.67610062893083,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 82,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 37,
+     "accuracy": 86.92392947489326,
+     "acpl": 137.57995495495493,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 37,
+     "accuracy": 93.4824945897279,
+     "acpl": 64.73761261261261,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 135,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 63,
+     "accuracy": 88.13345149861362,
+     "acpl": 67.7632275132275,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 63,
+     "accuracy": 85.77966483721437,
+     "acpl": 102.77116402116401,
+     "blunders": 3,
+     "mistakes": 4,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 33,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 12,
+     "accuracy": 91.0689586217027,
+     "acpl": 22.45138888888889,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 12,
+     "accuracy": 75.0432148334888,
+     "acpl": 213.60416666666666,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 156,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 73,
+     "accuracy": 80.6474628645282,
+     "acpl": 111.81221461187215,
+     "blunders": 4,
+     "mistakes": 5,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 74,
+     "accuracy": 84.37135700941283,
+     "acpl": 82.04279279279278,
+     "blunders": 6,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "viktor",
+   "result": "1-0",
+   "plies": 93,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 1,
+     "moves": 43,
+     "accuracy": 77.38139317878614,
+     "acpl": 83.64922480620153,
+     "blunders": 4,
+     "mistakes": 0,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 42,
+     "accuracy": 71.03671114353367,
+     "acpl": 119.73313492063492,
+     "blunders": 3,
+     "mistakes": 4,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "viktor",
+   "result": "0-1",
+   "plies": 146,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0,
+     "moves": 69,
+     "accuracy": 76.85190357134007,
+     "acpl": 94.97705314009661,
+     "blunders": 5,
+     "mistakes": 1,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 69,
+     "accuracy": 84.03484151698196,
+     "acpl": 90.80917874396134,
+     "blunders": 3,
+     "mistakes": 3,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "viktor",
+   "black": "sloane",
+   "result": "1/2-1/2",
+   "plies": 132,
+   "sides": [
+    {
+     "bot": "viktor",
+     "rating": 1600,
+     "opponent": 1300,
+     "score": 0.5,
+     "moves": 61,
+     "accuracy": 88.94827546431077,
+     "acpl": 101.59153005464482,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1600,
+     "score": 0.5,
+     "moves": 62,
+     "accuracy": 89.66984956677692,
+     "acpl": 74.56451612903226,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 92,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 42,
+     "accuracy": 79.63841258068932,
+     "acpl": 112.80952380952381,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 42,
+     "accuracy": 87.31003350472415,
+     "acpl": 41.394841269841265,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 29,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 11,
+     "accuracy": 45.95553447839204,
+     "acpl": 224.65530303030303,
+     "blunders": 5,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 10,
+     "accuracy": 30.54222992133514,
+     "acpl": 303.225,
+     "blunders": 4,
+     "mistakes": 1,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 67,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 29,
+     "accuracy": 92.61384025793151,
+     "acpl": 161.18103448275863,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 29,
+     "accuracy": 83.77290834682374,
+     "acpl": 223.7169540229885,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 89,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 41,
+     "accuracy": 68.5242041839468,
+     "acpl": 125.72459349593495,
+     "blunders": 4,
+     "mistakes": 3,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 40,
+     "accuracy": 72.17055671953891,
+     "acpl": 158.09479166666665,
+     "blunders": 4,
+     "mistakes": 5,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 109,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 50,
+     "accuracy": 92.30332843991727,
+     "acpl": 64.71916666666668,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 50,
+     "accuracy": 87.64417314362994,
+     "acpl": 104.71083333333334,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 116,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 53,
+     "accuracy": 64.61234592302691,
+     "acpl": 90.86556603773583,
+     "blunders": 3,
+     "mistakes": 1,
+     "inaccuracies": 4
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 80.94171434345583,
+     "acpl": 77.7793209876543,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 186,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 89,
+     "accuracy": 93.9693306515835,
+     "acpl": 69.72518726591761,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 89,
+     "accuracy": 96.39762639787304,
+     "acpl": 58.406835205992515,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 142,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 67,
+     "accuracy": 83.2930449877848,
+     "acpl": 119.4589552238806,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 67,
+     "accuracy": 90.58744051606271,
+     "acpl": 94.73320895522387,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 145,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 70,
+     "accuracy": 73.28632334639526,
+     "acpl": 62.97916666666667,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 69,
+     "accuracy": 64.14501479709548,
+     "acpl": 65.99939613526571,
+     "blunders": 4,
+     "mistakes": 3,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 93,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 44,
+     "accuracy": 93.45451160945632,
+     "acpl": 96.26231060606061,
+     "blunders": 0,
+     "mistakes": 2,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 43,
+     "accuracy": 84.98426039044742,
+     "acpl": 180.39728682170545,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "marlow",
+   "result": "1-0",
+   "plies": 115,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 86.80439776857305,
+     "acpl": 67.0895061728395,
+     "blunders": 2,
+     "mistakes": 3,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 54,
+     "accuracy": 85.36504370706275,
+     "acpl": 88.2800925925926,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 5
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "marlow",
+   "result": "1-0",
+   "plies": 75,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 33,
+     "accuracy": 97.99111727742908,
+     "acpl": 25.117424242424235,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 33,
+     "accuracy": 89.73501913358811,
+     "acpl": 109.69570707070706,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "sloane",
+   "result": "1-0",
+   "plies": 79,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 37,
+     "accuracy": 81.77798474110467,
+     "acpl": 144.29617117117118,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 36,
+     "accuracy": 77.47163429979555,
+     "acpl": 202.69212962962962,
+     "blunders": 3,
+     "mistakes": 1,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 114,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 53,
+     "accuracy": 86.00121173308243,
+     "acpl": 161.125786163522,
+     "blunders": 4,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 90.9788599476019,
+     "acpl": 139.90817901234567,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "sloane",
+   "result": "0-1",
+   "plies": 118,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 0,
+     "moves": 54,
+     "accuracy": 64.37587729084603,
+     "acpl": 138.47145061728395,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 8
+    },
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 82.47405455621964,
+     "acpl": 119.28163580246913,
+     "blunders": 3,
+     "mistakes": 0,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "sloane",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 130,
+   "sides": [
+    {
+     "bot": "sloane",
+     "rating": 1300,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 61,
+     "accuracy": 90.89450383882381,
+     "acpl": 62.535519125683074,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1300,
+     "score": 1,
+     "moves": 62,
+     "accuracy": 94.95818022257248,
+     "acpl": 34.80107526881721,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "1-0",
+   "plies": 109,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 52,
+     "accuracy": 59.14511771175806,
+     "acpl": 172.19230769230768,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 8
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 51,
+     "accuracy": 57.69246189976422,
+     "acpl": 175.108660130719,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 6
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 72,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 33,
+     "accuracy": 77.76151539879038,
+     "acpl": 202.68939393939394,
+     "blunders": 1,
+     "mistakes": 6,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 33,
+     "accuracy": 84.30839917967995,
+     "acpl": 174.42550505050502,
+     "blunders": 0,
+     "mistakes": 4,
+     "inaccuracies": 6
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 86,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 40,
+     "accuracy": 76.3000245423478,
+     "acpl": 133.69583333333335,
+     "blunders": 2,
+     "mistakes": 5,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 40,
+     "accuracy": 83.59875668454583,
+     "acpl": 61.5625,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0.5,
+     "moves": 97,
+     "accuracy": 70.8110622477891,
+     "acpl": 99.9029209621993,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0.5,
+     "moves": 97,
+     "accuracy": 83.4120186569975,
+     "acpl": 144.59922680412373,
+     "blunders": 4,
+     "mistakes": 3,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 114,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 54,
+     "accuracy": 87.61607431539787,
+     "acpl": 212.97222222222223,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 54,
+     "accuracy": 97.80036881967148,
+     "acpl": 129.64043209876542,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 18,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 7,
+     "accuracy": 49.44069839608895,
+     "acpl": 275.55357142857144,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 7,
+     "accuracy": 67.81909364852045,
+     "acpl": 94.9940476190476,
+     "blunders": 0,
+     "mistakes": 4,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "1-0",
+   "plies": 103,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 48,
+     "accuracy": 82.20544676864363,
+     "acpl": 103.71180555555554,
+     "blunders": 3,
+     "mistakes": 0,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 48,
+     "accuracy": 78.73161495503348,
+     "acpl": 104.07291666666669,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 19,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 7,
+     "accuracy": 98.39789773358433,
+     "acpl": 143.9047619047619,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 0
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 7,
+     "accuracy": 70.9724497470691,
+     "acpl": 434.94047619047615,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 50,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 23,
+     "accuracy": 66.6671500748306,
+     "acpl": 290.92934782608694,
+     "blunders": 1,
+     "mistakes": 4,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 23,
+     "accuracy": 70.85605153781107,
+     "acpl": 194.55434782608697,
+     "blunders": 2,
+     "mistakes": 3,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 57,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 26,
+     "accuracy": 57.653886016680005,
+     "acpl": 166.84134615384616,
+     "blunders": 2,
+     "mistakes": 4,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 26,
+     "accuracy": 49.221270670648096,
+     "acpl": 265.6185897435897,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 160,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 77,
+     "accuracy": 53.07918592935131,
+     "acpl": 233.59686147186144,
+     "blunders": 9,
+     "mistakes": 6,
+     "inaccuracies": 7
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 1,
+     "moves": 77,
+     "accuracy": 59.469123692859,
+     "acpl": 167.78679653679657,
+     "blunders": 10,
+     "mistakes": 6,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "marlow",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0.5,
+     "moves": 97,
+     "accuracy": 95.96342840903259,
+     "acpl": 90.29123711340206,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 1000,
+     "score": 0.5,
+     "moves": 97,
+     "accuracy": 94.00035675941743,
+     "acpl": 78.78823024054984,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 72,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 34,
+     "accuracy": 69.04420640535245,
+     "acpl": 232.80147058823536,
+     "blunders": 6,
+     "mistakes": 1,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 34,
+     "accuracy": 76.99980199672831,
+     "acpl": 145.54901960784312,
+     "blunders": 4,
+     "mistakes": 3,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 61,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 28,
+     "accuracy": 75.83830489068941,
+     "acpl": 149.8883928571429,
+     "blunders": 2,
+     "mistakes": 5,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 28,
+     "accuracy": 70.38452336193693,
+     "acpl": 247.86011904761907,
+     "blunders": 3,
+     "mistakes": 5,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "marlow",
+   "result": "0-1",
+   "plies": 62,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 29,
+     "accuracy": 77.20630336923594,
+     "acpl": 223.76724137931035,
+     "blunders": 3,
+     "mistakes": 2,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 29,
+     "accuracy": 82.59602674136764,
+     "acpl": 95.65517241379312,
+     "blunders": 2,
+     "mistakes": 0,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "marlow",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 97,
+   "sides": [
+    {
+     "bot": "marlow",
+     "rating": 1000,
+     "opponent": 700,
+     "score": 1,
+     "moves": 46,
+     "accuracy": 95.90528214445317,
+     "acpl": 92.7518115942029,
+     "blunders": 0,
+     "mistakes": 1,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 1000,
+     "score": 0,
+     "moves": 46,
+     "accuracy": 89.63625002351452,
+     "acpl": 141.50634057971016,
+     "blunders": 1,
+     "mistakes": 1,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 61,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 1,
+     "moves": 29,
+     "accuracy": 93.29062592329916,
+     "acpl": 154.8520114942529,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0,
+     "moves": 28,
+     "accuracy": 87.36864254918913,
+     "acpl": 249.29761904761907,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1-0",
+   "plies": 97,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 1,
+     "moves": 46,
+     "accuracy": 77.9972947902622,
+     "acpl": 122.52717391304346,
+     "blunders": 3,
+     "mistakes": 3,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0,
+     "moves": 46,
+     "accuracy": 57.18147912419847,
+     "acpl": 179.7463768115942,
+     "blunders": 3,
+     "mistakes": 3,
+     "inaccuracies": 5
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 58.210483409679526,
+     "acpl": 207.8171768707483,
+     "blunders": 4,
+     "mistakes": 1,
+     "inaccuracies": 7
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 60.750051629976085,
+     "acpl": 218.3920068027211,
+     "blunders": 5,
+     "mistakes": 2,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 75.51569288187554,
+     "acpl": 170.99574829931973,
+     "blunders": 6,
+     "mistakes": 4,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 81.79564341093496,
+     "acpl": 162.78613945578235,
+     "blunders": 8,
+     "mistakes": 5,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "0-1",
+   "plies": 68,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0,
+     "moves": 32,
+     "accuracy": 74.41339057276996,
+     "acpl": 276.5794270833333,
+     "blunders": 2,
+     "mistakes": 4,
+     "inaccuracies": 7
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 1,
+     "moves": 32,
+     "accuracy": 81.82794647547468,
+     "acpl": 147.5546875,
+     "blunders": 1,
+     "mistakes": 3,
+     "inaccuracies": 3
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 118,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 59,
+     "accuracy": 74.29453432538813,
+     "acpl": 329.62358757062145,
+     "blunders": 5,
+     "mistakes": 2,
+     "inaccuracies": 7
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 59,
+     "accuracy": 73.96742313919617,
+     "acpl": 268.4562146892655,
+     "blunders": 6,
+     "mistakes": 3,
+     "inaccuracies": 5
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 31,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 15,
+     "accuracy": 66.30903169389846,
+     "acpl": 118.20277777777778,
+     "blunders": 2,
+     "mistakes": 3,
+     "inaccuracies": 2
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 15,
+     "accuracy": 57.19188968052674,
+     "acpl": 337.525,
+     "blunders": 2,
+     "mistakes": 6,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 59.68830866390043,
+     "acpl": 233.79549319727886,
+     "blunders": 14,
+     "mistakes": 8,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 70.05482941130242,
+     "acpl": 218.62542517006807,
+     "blunders": 15,
+     "mistakes": 3,
+     "inaccuracies": 5
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 161,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 79,
+     "accuracy": 77.31440585955445,
+     "acpl": 196.63871308016883,
+     "blunders": 1,
+     "mistakes": 10,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 78,
+     "accuracy": 83.0980805025207,
+     "acpl": 189.96100427350424,
+     "blunders": 1,
+     "mistakes": 12,
+     "inaccuracies": 8
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "juniper",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 84.34552072981188,
+     "acpl": 186.4443027210884,
+     "blunders": 6,
+     "mistakes": 4,
+     "inaccuracies": 4
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 98,
+     "accuracy": 84.1515044188505,
+     "acpl": 152.968962585034,
+     "blunders": 4,
+     "mistakes": 7,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "juniper",
+   "result": "0-1",
+   "plies": 20,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 10,
+     "accuracy": 55.89716271419883,
+     "acpl": 262.33333333333337,
+     "blunders": 2,
+     "mistakes": 1,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 10,
+     "accuracy": 60.06536770356557,
+     "acpl": 114.39166666666668,
+     "blunders": 1,
+     "mistakes": 0,
+     "inaccuracies": 0
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "juniper",
+   "result": "0-1",
+   "plies": 14,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 7,
+     "accuracy": 63.427634290664706,
+     "acpl": 251.64285714285714,
+     "blunders": 1,
+     "mistakes": 2,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 7,
+     "accuracy": 92.27571758289409,
+     "acpl": 26.309523809523803,
+     "blunders": 0,
+     "mistakes": 0,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "juniper",
+   "result": "0-1",
+   "plies": 74,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 37,
+     "accuracy": 52.68629212943269,
+     "acpl": 344.0968468468469,
+     "blunders": 7,
+     "mistakes": 5,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 37,
+     "accuracy": 56.943032115358434,
+     "acpl": 271.5833333333333,
+     "blunders": 4,
+     "mistakes": 8,
+     "inaccuracies": 1
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 135,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 67,
+     "accuracy": 65.131615708514,
+     "acpl": 145.90920398009948,
+     "blunders": 4,
+     "mistakes": 0,
+     "inaccuracies": 3
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 67,
+     "accuracy": 75.93710852610324,
+     "acpl": 211.53669154228854,
+     "blunders": 6,
+     "mistakes": 2,
+     "inaccuracies": 2
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 111,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 1,
+     "moves": 55,
+     "accuracy": 65.76771295031466,
+     "acpl": 169.4621212121212,
+     "blunders": 8,
+     "mistakes": 2,
+     "inaccuracies": 4
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0,
+     "moves": 55,
+     "accuracy": 56.09139893413176,
+     "acpl": 213.26818181818183,
+     "blunders": 6,
+     "mistakes": 6,
+     "inaccuracies": 5
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 187,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 1,
+     "moves": 94,
+     "accuracy": 56.036209063287565,
+     "acpl": 167.87189716312056,
+     "blunders": 10,
+     "mistakes": 4,
+     "inaccuracies": 4
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0,
+     "moves": 93,
+     "accuracy": 57.218959013194095,
+     "acpl": 193.1236559139785,
+     "blunders": 12,
+     "mistakes": 1,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 143,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 1,
+     "moves": 72,
+     "accuracy": 59.83884936192241,
+     "acpl": 305.65567129629625,
+     "blunders": 17,
+     "mistakes": 2,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0,
+     "moves": 71,
+     "accuracy": 56.288684061665926,
+     "acpl": 352.57746478873247,
+     "blunders": 16,
+     "mistakes": 4,
+     "inaccuracies": 7
+    }
+   ]
+  },
+  {
+   "white": "juniper",
+   "black": "pip",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "juniper",
+     "rating": 700,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 99,
+     "accuracy": 94.96677560556441,
+     "acpl": 171.87037037037035,
+     "blunders": 1,
+     "mistakes": 3,
+     "inaccuracies": 1
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 700,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 92.69662783690832,
+     "acpl": 188.78166666666667,
+     "blunders": 2,
+     "mistakes": 2,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1/2-1/2",
+   "plies": 126,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 63,
+     "accuracy": 69.09262717996924,
+     "acpl": 324.67989417989423,
+     "blunders": 7,
+     "mistakes": 3,
+     "inaccuracies": 8
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 63,
+     "accuracy": 72.10723528544453,
+     "acpl": 313.65145502645504,
+     "blunders": 7,
+     "mistakes": 4,
+     "inaccuracies": 6
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 99,
+     "accuracy": 29.394753514790615,
+     "acpl": 461.9290824915826,
+     "blunders": 46,
+     "mistakes": 17,
+     "inaccuracies": 6
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 29.032136390305116,
+     "acpl": 460.6069791666668,
+     "blunders": 44,
+     "mistakes": 16,
+     "inaccuracies": 11
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1-0",
+   "plies": 135,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 1,
+     "moves": 68,
+     "accuracy": 46.387721693235264,
+     "acpl": 353.84375000000006,
+     "blunders": 17,
+     "mistakes": 6,
+     "inaccuracies": 9
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0,
+     "moves": 67,
+     "accuracy": 50.727671667555185,
+     "acpl": 353.2481343283582,
+     "blunders": 15,
+     "mistakes": 9,
+     "inaccuracies": 4
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "0-1",
+   "plies": 186,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0,
+     "moves": 92,
+     "accuracy": 43.030520656911015,
+     "acpl": 420.57653985507244,
+     "blunders": 29,
+     "mistakes": 9,
+     "inaccuracies": 8
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 1,
+     "moves": 93,
+     "accuracy": 43.826008102119715,
+     "acpl": 419.03449820788524,
+     "blunders": 25,
+     "mistakes": 12,
+     "inaccuracies": 14
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 45.96728866035002,
+     "acpl": 478.31333333333333,
+     "blunders": 19,
+     "mistakes": 2,
+     "inaccuracies": 5
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 47.901508385005954,
+     "acpl": 459.2874999999999,
+     "blunders": 17,
+     "mistakes": 0,
+     "inaccuracies": 10
+    }
+   ]
+  },
+  {
+   "white": "pip",
+   "black": "pip",
+   "result": "1/2-1/2",
+   "plies": 200,
+   "sides": [
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 38.720431420533636,
+     "acpl": 416.7697916666668,
+     "blunders": 28,
+     "mistakes": 10,
+     "inaccuracies": 14
+    },
+    {
+     "bot": "pip",
+     "rating": 400,
+     "opponent": 400,
+     "score": 0.5,
+     "moves": 100,
+     "accuracy": 41.07437053096496,
+     "acpl": 420.7639583333333,
+     "blunders": 29,
+     "mistakes": 9,
+     "inaccuracies": 14
+    }
+   ]
+  }
+ ]
+}

@@ -123,11 +123,67 @@ whatever the ratings.
 
 ## Played like
 
-"Played like" turns a side's accuracy into a rating on Arbiter's scale. It is
-set from games between Arbiter's own bots, which have known ratings, each
-reviewed exactly as the app reviews a game.
+"Played like" turns a side's accuracy into a rating on Arbiter's scale, the
+same scale as the bots and your own rating.
 
-`tools/calibrate-played-like.js` plays those games and fits the table. Short
-games say little about a player, so with few moves the estimate is pulled
-toward the middle of the scale. Fewer than five non-book moves give no
-estimate.
+It was fitted with `tools/calibrate-played-like.js`. The eight bots played
+120 games, each bot against itself and against the next bot up, and every game
+was reviewed exactly as the app reviews one. The fitted curve maps accuracy to
+rating, joining these points with straight lines and staying level beyond the
+ends:
+
+| Accuracy | 35 | 50 | 60 | 70 | 78 | 84 | 89 | 93 | 96 | 98.5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rating | −25 | 225 | 575 | 925 | 1150 | 1400 | 1725 | 1925 | 2250 | 2700 |
+
+The curve's value is then pulled toward 1200 by `10 / (moves + 10)`, so a 20-move game
+is pulled a third of the way and a 40-move game a fifth. It is rounded to the
+nearest 50 and kept between 100 and 2800. Games with fewer than five non-book
+moves get no estimate. Some examples:
+
+| Accuracy | Moves | Played like |
+|---|---|---|
+| 80 | 40 | 1250 |
+| 85 | 30 | 1400 |
+| 95 | 40 | 1950 |
+| 99 | 40 | 2400 |
+
+One game is a small sample. The same bot's accuracy varies by about 10 points
+from game to game, so a single estimate is typically about 450 points from the
+player's real level. The bots from 1000 to 1600 play with very similar
+accuracy, so one game cannot tell those levels apart well. The fit balances
+two aims equally:
+
+- each game's estimate is close to the bot's rating, which on its own would
+  pull nearly everyone toward the middle;
+- each bot's average estimate is close to its rating.
+
+Averaged over the calibration games, the bots came out as:
+
+| Bot | Rating | Average played like |
+|---|---|---|
+| Pip | 400 | 583 |
+| Juniper | 700 | 1084 |
+| Marlow | 1000 | 1317 |
+| Sloane | 1300 | 1378 |
+| Viktor | 1600 | 1433 |
+| Ingrid | 1900 | 1561 |
+| Orion | 2200 | 1863 |
+| Arbiter | 2500 | 2435 |
+
+To refit after changing the bots or the review, run the calibration in the
+background (about 40 minutes on four cores), then fit:
+
+```bash
+node tools/calibrate-played-like.js --games 8 --jobs 4 --max-plies 200 --out calib.json
+```
+
+```bash
+node tools/calibrate-played-like.js --fit calib.json
+```
+
+The data from the current calibration is in
+[`benchmarks/played-like-calibration.json`](benchmarks/played-like-calibration.json).
+
+The fit prints suggested knots and a shrink value for `PLAYED_LIKE` in
+`web/coach.js`.

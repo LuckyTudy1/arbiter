@@ -56,7 +56,8 @@ function playAndReview(white, black, opts) {
   }
   result = status.over ? status.result : '1/2-1/2';
 
-  // Review: the same search and classification as the app's completeReview.
+  // Review: the same search, accuracy and move limits as the app's review
+  // (accuracy does not depend on the extra Great/Brilliant search).
   const replay = new A.Position(START), evals = [];
   const positions = [];
   for (let ply = 0; ply <= moves.length; ply++) {
@@ -78,7 +79,8 @@ function playAndReview(white, black, opts) {
     const uci = moves[ply], mover = walk.side === A.WHITE ? 'w' : 'b';
     const book = ply < 24 && A.bookMoves(walk).some(b => uciOf(b) === uci);
     const before = evals[ply], after = evals[ply + 1];
-    const v = C.classifyMove({ bestScore: before.score, playedScore: -after.score, isBest: before.best === uci, book: book });
+    const v = C.classifyMove({ bestScore: before.score, playedScore: -after.score, isBest: before.best === uci, book: book,
+      legalCount: walk.legalMoves().length, rating: (mover === 'w' ? white : black).rating });
     sides[mover].push({ cls: v.cls, accuracy: v.accuracy, drop: v.drop,
       cpl: Math.max(0, Math.min(1000, before.score - (before.best === uci ? before.score : -after.score))) });
     walk.makeMove(findMove(A, walk, uci, uciOf));
@@ -102,47 +104,116 @@ function findMove(A, pos, uci, uciOf) {
 }
 
 /* ---------- fit ---------- */
-// Least squares for rating = a + b*x + c*x^2 over the per-side samples.
-function fitQuadratic(points) {
-  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], R = [0, 0, 0];
-  points.forEach(([x, y, w]) => {
-    const v = [1, x, x * x];
-    for (let i = 0; i < 3; i++) { R[i] += w * v[i] * y; for (let j = 0; j < 3; j++) S[i][j] += w * v[i] * v[j]; }
-  });
-  // Gaussian elimination
-  for (let i = 0; i < 3; i++) {
-    let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(S[r][i]) > Math.abs(S[p][i])) p = r;
-    [S[i], S[p]] = [S[p], S[i]]; [R[i], R[p]] = [R[p], R[i]];
-    for (let r = i + 1; r < 3; r++) { const f = S[r][i] / S[i][i]; for (let c = i; c < 3; c++) S[r][c] -= f * S[i][c]; R[r] -= f * R[i]; }
+// Solve the linear system A x = b (Gaussian elimination with pivoting).
+function solve(A, b) {
+  const n = b.length, M = A.map((row, i) => row.concat([b[i]]));
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let r = i + 1; r < n; r++) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
   }
-  const x = [0, 0, 0];
-  for (let i = 2; i >= 0; i--) { let s = R[i]; for (let c = i + 1; c < 3; c++) s -= S[i][c] * x[c]; x[i] = s / S[i][i]; }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let t = M[i][n]; for (let c = i + 1; c < n; c++) t -= M[i][c] * x[c]; x[i] = t / M[i][i]; }
   return x;
 }
+// Piecewise-linear "hat" weights of x on the knots (flat outside them).
+function hats(knots, x) {
+  const n = knots.length, out = new Array(n).fill(0);
+  if (x <= knots[0]) { out[0] = 1; return out; }
+  if (x >= knots[n - 1]) { out[n - 1] = 1; return out; }
+  let i = 1; while (x > knots[i]) i++;
+  const t = (x - knots[i - 1]) / (knots[i] - knots[i - 1]);
+  out[i - 1] = 1 - t; out[i] = t;
+  return out;
+}
+// Make values non-decreasing (pool adjacent violators).
+function monotone(values) {
+  const blocks = values.map(v => ({ sum: v, n: 1 }));
+  for (let i = 0; i < blocks.length - 1;) {
+    if (blocks[i].sum / blocks[i].n > blocks[i + 1].sum / blocks[i + 1].n) {
+      blocks[i].sum += blocks[i + 1].sum; blocks[i].n += blocks[i + 1].n; blocks.splice(i + 1, 1);
+      if (i > 0) i--;
+    } else i++;
+  }
+  return blocks.flatMap(b => new Array(b.n).fill(b.sum / b.n));
+}
+// Fit "played like" = center + w * (curve(accuracy) - center), where
+// w = moves / (moves + shrink) and curve is piecewise linear on fixed
+// accuracy knots. The fit balances two aims, half each (BALANCE):
+//  - each game's estimate close to the bot's rating (least squares), which on
+//    its own pulls every estimate toward the middle, because one game's
+//    accuracy says little;
+//  - each bot's average estimate equal to its rating, so that playing like a
+//    1000 shows about 1000 on average.
+// Every bot weighs the same, a little smoothing keeps the curve from chasing
+// noise, and the curve is made non-decreasing.
+const KNOTS = [35, 50, 60, 70, 78, 84, 89, 93, 96, 98.5], BALANCE = 0.5;
+function fitPlayedLike(samples, center, shrink) {
+  const perBot = {};
+  samples.forEach(s => { perBot[s.bot] = (perBot[s.bot] || 0) + 1; });
+  const n = KNOTS.length, A = Array.from({ length: n }, () => new Array(n).fill(0)), b = new Array(n).fill(0);
+  const add = (row, target, weight) => {
+    for (let i = 0; i < n; i++) { b[i] += weight * row[i] * target; for (let j = 0; j < n; j++) A[i][j] += weight * row[i] * row[j]; }
+  };
+  const bots = Object.keys(perBot), total = bots.length;
+  samples.forEach(s => {
+    const w = s.moves / (s.moves + shrink);
+    add(hats(KNOTS, s.accuracy).map(h => h * w), s.rating - center * (1 - w), (1 - BALANCE) / perBot[s.bot]);
+  });
+  bots.forEach(bot => {
+    const list = samples.filter(s => s.bot === bot), row = new Array(n).fill(0);
+    let offset = 0;
+    list.forEach(s => {
+      const w = s.moves / (s.moves + shrink);
+      hats(KNOTS, s.accuracy).forEach((h, i) => { row[i] += h * w / list.length; });
+      offset += center * (1 - w) / list.length;
+    });
+    add(row, list[0].rating - offset, BALANCE);
+  });
+  const smooth = 0.02 * total;
+  for (let i = 1; i < n - 1; i++) {
+    const d = { [i - 1]: 1, [i]: -2, [i + 1]: 1 };
+    for (const p in d) for (const q in d) A[p][q] += smooth * d[p] * d[q];
+  }
+  const values = monotone(solve(A, b));
+  let err = 0;
+  const sums = {};
+  samples.forEach(s => {
+    const w = s.moves / (s.moves + shrink), curve = hats(KNOTS, s.accuracy).reduce((t, h, i) => t + h * values[i], 0);
+    const estimate = center + w * (curve - center), e = estimate - s.rating;
+    err += e * e / perBot[s.bot];
+    sums[s.bot] = (sums[s.bot] || 0) + estimate;
+  });
+  const means = {};
+  bots.forEach(bot => { means[bot] = sums[bot] / perBot[bot]; });
+  return { values, means, rmse: Math.sqrt(err / total) };
+}
 function report(samples) {
-  const usable = samples.filter(s => s.accuracy !== null && s.moves >= 8);
+  const usable = samples.filter(s => s.accuracy !== null && s.moves >= C.PLAYED_LIKE.minMoves);
   const byBot = {};
   usable.forEach(s => { (byBot[s.bot] = byBot[s.bot] || []).push(s); });
-  console.log('bot        rating  n   accuracy (mean ± sd)   acpl   played-like (current model)');
+  console.log('bot        rating  n   accuracy (mean ± sd)  median   acpl   played like (current model, mean)');
   C.BOTS.forEach(b => {
     const list = byBot[b.id]; if (!list) return;
-    const acc = list.map(s => s.accuracy), mean = acc.reduce((t, a) => t + a, 0) / acc.length;
+    const acc = list.map(s => s.accuracy).sort((x, y) => x - y), mean = acc.reduce((t, a) => t + a, 0) / acc.length;
     const sd = Math.sqrt(acc.reduce((t, a) => t + (a - mean) * (a - mean), 0) / Math.max(1, acc.length - 1));
     const acpl = list.reduce((t, s) => t + s.acpl, 0) / list.length;
-    const est = list.map(s => C.playedLike ? C.playedLike({ accuracy: s.accuracy, moves: s.moves }) : NaN);
-    const estMean = est.reduce((t, a) => t + a, 0) / est.length;
+    const est = list.map(s => C.playedLike({ accuracy: s.accuracy, moves: s.moves }));
     console.log(b.id.padEnd(10), String(b.rating).padStart(6), String(list.length).padStart(3),
-      ('  ' + mean.toFixed(1) + ' ± ' + sd.toFixed(1)).padEnd(22), acpl.toFixed(0).padStart(5), '  ', isNaN(estMean) ? '-' : estMean.toFixed(0));
+      ('  ' + mean.toFixed(1) + ' ± ' + sd.toFixed(1)).padEnd(21), acc[acc.length >> 1].toFixed(1).padStart(6), acpl.toFixed(0).padStart(6), '  ',
+      (est.reduce((t, a) => t + a, 0) / est.length).toFixed(0));
   });
-  // Fit on per-bot mean accuracy so every bot weighs the same.
-  const points = Object.keys(byBot).map(id => {
-    const list = byBot[id], mean = list.reduce((t, s) => t + s.accuracy, 0) / list.length;
-    return [mean, list[0].rating, 1];
+  // Choose how strongly short games are pulled to the centre.
+  const center = C.PLAYED_LIKE.center;
+  let best = null;
+  [0, 2, 4, 6, 10, 15, 20, 30].forEach(shrink => {
+    const fit = fitPlayedLike(usable, center, shrink);
+    console.log('shrink ' + String(shrink).padStart(2) + ': rmse ' + fit.rmse.toFixed(0) + ', mean estimate per bot ' +
+      C.BOTS.filter(bot => fit.means[bot.id] !== undefined).map(bot => bot.id + ' ' + fit.means[bot.id].toFixed(0)).join(', '));
+    if (!best || fit.rmse < best.rmse) best = Object.assign({ shrink }, fit);
   });
-  if (points.length >= 3) {
-    const [a, b, c] = fitQuadratic(points);
-    console.log('\nfit on bot means: rating = ' + a.toFixed(2) + ' + ' + b.toFixed(4) + '*acc + ' + c.toFixed(6) + '*acc^2');
-  }
+  const knots = KNOTS.map((k, i) => [k, Math.round(best.values[i] / 25) * 25]);
+  console.log('\nsuggested PLAYED_LIKE: shrink ' + best.shrink + ', knots ' + JSON.stringify(knots));
 }
 
 /* ---------- driver ---------- */

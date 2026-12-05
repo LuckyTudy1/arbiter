@@ -109,6 +109,12 @@ Bot strength settings are plain objects passed to `chooseMove(position, cfg)`:
 random searched move. `bookPlies` limits opening-book use. The browser bots in
 `web/coach.js` are defined this way; numeric levels 1–5 still work.
 
+`think(position, opts)` also accepts `excludeMoves`, a list of root moves to
+leave out. The result is then the best of the remaining moves with its own
+exact score, which game review uses to judge Great and Brilliant moves (see
+[REVIEW.md](REVIEW.md)). The browser engine client takes the same list as
+`exclude`, in UCI notation: `search({ fen, moves, depth, time, exclude: ['e2e4'] })`.
+
 Library option names differ from CLI flags: `selfPlayGames` maps to `--games`,
 `arenaGames` to `--arena-games`, `moveTime` to `--movetime`, `maxDepth` to
 `--depth`, `maxPlies` to `--max-plies`, and `maxReplay` to `--replay-size`.
@@ -128,8 +134,8 @@ the CLI and browser explicitly use 240 plies and 4 epochs.
 - `test/match.js`: fake UCI process integration, model loading, pairing, legal
   moves, malformed responses, timeouts, cleanup and JSON/PGN output.
 - `test/sprt.js`: pentanomial statistics, decisions and a short real run.
-- `test/coach.js`: accuracy, move classification thresholds, the "played
-  like" estimate, ratings, bot configurations, clocks and PGN round-trips.
+- `test/coach.js`: accuracy, expected points, move classification (limits,
+  rating, forced moves, brilliant, great, miss), the "played like" estimate, ratings, bot configurations, clocks and PGN round-trips.
 - `test/accounts.js`: device accounts (validation, hashing, case-insensitive
   names, separate data, legacy takeover), guests, and cloud accounts against a
   fake Supabase (sign-up, email confirmation, token refresh, offline use,

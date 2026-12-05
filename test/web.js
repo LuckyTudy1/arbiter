@@ -82,6 +82,10 @@ async function main() {
   timers[timers.length - 1].fn();          // local searches are deferred through setTimeout
   const silentResult = await silentSearch;
   assert(silentResult.best);
+  const silentExclude = silent.search({ fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', moves: [], depth: 3, time: 500, exclude: ['a1a8'] });
+  timers[timers.length - 1].fn();
+  const localWithout = await silentExclude;
+  assert(localWithout.best && localWithout.best !== 'a1a8', 'the local engine honours exclude too');
 
   // The real worker body, run in a separate context with its own engine.
   const posted = [];
@@ -100,6 +104,14 @@ async function main() {
   assert(final.score > E.MATE - 10);
   assert(posted.every(m => m.type === 'info' && m.id === 7));
   assert(final.list.length > 1 && final.list[0].move === 'a1a8');
+  // Leaving the best move out gives the best other move's own score.
+  sandbox.onmessage({ data: { cmd: 'search', id: 10, fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', moves: [], depth: 4, time: 2000, exclude: ['a1a8'] } });
+  const without = posted.pop();
+  posted.length = 0;
+  assert.strictEqual(without.id, 10);
+  assert.notStrictEqual(without.best, 'a1a8', 'the excluded move is never chosen');
+  assert(without.score < E.MATE - 100, 'no other move mates');
+  assert(without.list.every(entry => entry.move !== 'a1a8'));
   sandbox.onmessage({ data: { cmd: 'search', id: 8, fen: START, moves: ['e2e4'], cfg: { depth: 2, time: 100, slack: 0, wobble: 0, bookPlies: 4 } } });
   const book = posted.pop();
   assert.strictEqual(book.id, 8);

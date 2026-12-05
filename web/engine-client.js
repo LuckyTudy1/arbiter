@@ -22,6 +22,13 @@
       }
       return p;
     }
+    function movesOf(p, tokens) {
+      var legal = p.legalMoves();
+      return (tokens || []).map(function (token) {
+        for (var j = 0; j < legal.length; j++) if (uci(legal[j]) === token) return legal[j];
+        return 0;
+      });
+    }
     self.onmessage = function (event) {
       var d = event.data;
       try {
@@ -34,7 +41,7 @@
           lastPv = info.pv.map(uci);
           self.postMessage({ type: 'info', id: d.id, depth: info.depth, score: info.score, nodes: info.nodes, time: info.time, pv: lastPv });
         };
-        var res = d.cfg ? A.chooseMove(p, d.cfg, onInfo) : A.think(p, { maxDepth: d.depth || 64, moveTime: d.time || 1000, onInfo: onInfo });
+        var res = d.cfg ? A.chooseMove(p, d.cfg, onInfo) : A.think(p, { maxDepth: d.depth || 64, moveTime: d.time || 1000, onInfo: onInfo, excludeMoves: movesOf(p, d.exclude) });
         var list = (res.list || []).slice(0, 8).map(function (item) { return { move: uci(item.move), score: item.score }; });
         self.postMessage({ type: 'result', id: d.id, best: uci(res.best), score: res.score, depth: res.depth,
           nodes: res.nodes, time: res.time, book: !!res.book, list: list, pv: lastPv });
@@ -129,7 +136,7 @@
     this.job = job;
     var r = job.request;
     if (this.worker) {
-      this.worker.postMessage({ cmd: 'search', id: job.id, fen: r.fen, moves: r.moves, cfg: r.cfg || null, depth: r.depth, time: r.time });
+      this.worker.postMessage({ cmd: 'search', id: job.id, fen: r.fen, moves: r.moves, cfg: r.cfg || null, depth: r.depth, time: r.time, exclude: r.exclude || null });
       return;
     }
     var self = this, delay = this.options.setTimeout || function (fn) { fn(); };
@@ -171,7 +178,12 @@
     });
     var pv = [];
     var onInfo = function (info) { pv = info.pv.map(uci); };
-    var res = r.cfg ? A.chooseMove(p, r.cfg, onInfo) : A.think(p, { maxDepth: r.depth || 64, moveTime: r.time || 1000, onInfo: onInfo });
+    var excludeMoves = (r.exclude || []).map(function (token) {
+      var legal = p.legalMoves();
+      for (var j = 0; j < legal.length; j++) if (uci(legal[j]) === token) return legal[j];
+      return 0;
+    });
+    var res = r.cfg ? A.chooseMove(p, r.cfg, onInfo) : A.think(p, { maxDepth: r.depth || 64, moveTime: r.time || 1000, onInfo: onInfo, excludeMoves: excludeMoves });
     return { type: 'result', id: job.id, best: uci(res.best), score: res.score, depth: res.depth, nodes: res.nodes, time: res.time,
       book: !!res.book, list: (res.list || []).slice(0, 8).map(function (item) { return { move: uci(item.move), score: item.score }; }), pv: pv };
   }

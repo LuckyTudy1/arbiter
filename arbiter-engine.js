@@ -1621,6 +1621,13 @@ function ChessCore(scope, config) {
 
     var rootMoves = pos.legalMoves();
     if (!rootMoves.length) return { best: 0, score: pos.inCheck(pos.side) ? -MATE : 0, depth: 0, nodes: 0, time: 0, list: [] };
+    // excludeMoves: search every legal move except these (used to score the
+    // best alternative to a move). The result is not stored for the root.
+    var excluding = !!(opts.excludeMoves && opts.excludeMoves.length);
+    if (excluding) {
+      rootMoves = rootMoves.filter(function (m) { return opts.excludeMoves.indexOf(m) < 0; });
+      if (!rootMoves.length) return { best: 0, score: null, depth: 0, nodes: 0, time: 0, list: [] };
+    }
 
     var best = rootMoves[0], bestScore = 0, completedDepth = 0;
     var list = rootMoves.map(function (m) { return { move: m, score: -INF }; });
@@ -1666,7 +1673,7 @@ function ChessCore(scope, config) {
       completedDepth = d;
       depthDone = d;
       // record the root so the principal variation can be walked out of the table
-      ttStore(pos, d, bestScore, TT_EXACT, best, 0);
+      if (!excluding) ttStore(pos, d, bestScore, TT_EXACT, best, 0);
 
       if (onInfo) {
         onInfo({ depth: d, score: bestScore, nodes: nodes, time: Date.now() - t0, pv: extractPV(pos, 10), best: best });

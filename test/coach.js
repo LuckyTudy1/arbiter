@@ -22,7 +22,8 @@ const accs = [100, 100, 100, 100, 10];
 assert(C.gameAccuracy(accs) < accs.reduce((a, b) => a + b) / accs.length);
 assert.strictEqual(C.gameAccuracy([]), null);
 
-// Classification thresholds on the mover's win-percentage drop.
+// Classification: expected points lost against the best move, with
+// chess.com's limits (0.02 / 0.05 / 0.10 / 0.20).
 const cls = info => C.classifyMove(Object.assign({ bestScore: 0, playedScore: 0, isBest: false }, info)).cls;
 assert.strictEqual(cls({ isBest: true }), 'best');
 assert.strictEqual(cls({ book: true, playedScore: -500 }), 'book');
@@ -31,11 +32,42 @@ assert.strictEqual(cls({ playedScore: -45 }), 'good');
 assert.strictEqual(cls({ playedScore: -80 }), 'inaccuracy');
 assert.strictEqual(cls({ playedScore: -160 }), 'mistake');
 assert.strictEqual(cls({ playedScore: -600 }), 'blunder');
+near(C.expectedPoints(0), 0.5, 1e-12, 'even is half a point');
+near(C.expectedPoints(E.MATE - 5), 1, 0, 'mate for the mover');
+assert(C.expectedPoints(300, 2400) > C.expectedPoints(300, 1000), 'the same edge is worth more to a stronger player');
+assert.strictEqual(C.ratingSlope(undefined), 1);
+// Hanging a piece in an even position is a blunder at every rating.
+[400, 800, 1200, 2000, 2800].forEach(r => assert.strictEqual(cls({ playedScore: -320, rating: r }), 'blunder', 'piece blunder at ' + r));
+// Losing two pawns of a big advantage costs a weaker player less.
+const lossAt = r => C.classifyMove({ bestScore: 600, playedScore: 400, isBest: false, rating: r }).loss;
+assert(lossAt(800) !== lossAt(2400));
+// A forced move is never graded down, and is not great or brilliant.
+assert.strictEqual(cls({ legalCount: 1, playedScore: -400 }), 'best');
+assert.strictEqual(cls({ legalCount: 1, isBest: true, bestScore: 100, secondScore: -900, sacrifice: true }), 'best');
+// Miss: throwing away a winning position the opponent had just offered.
 assert.strictEqual(cls({ bestScore: 300, playedScore: -200, opponentErred: true }), 'miss');
+assert.strictEqual(cls({ bestScore: 300, playedScore: -200 }), 'blunder', 'no miss without an opponent error');
+assert.strictEqual(cls({ bestScore: 900, playedScore: 450, opponentErred: true }), 'mistake', 'still winning afterwards: not a miss');
+// Brilliant: a sound piece sacrifice, not in a bad position afterwards, and
+// not crushing anyway with the best other move.
 assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 80, playedScore: 80 }), 'brilliant');
-assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 2000, playedScore: 2000 }), 'best', 'no brilliancy when already winning');
-assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -200 }), 'great');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 80, secondScore: 20 }), 'brilliant');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 2000, playedScore: 2000 }), 'best', 'no brilliancy when already crushing');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: 900, secondScore: 700 }), 'best', 'crushing anyway without the sacrifice');
+assert.strictEqual(cls({ isBest: true, sacrifice: true, bestScore: -150, playedScore: -150 }), 'best', 'a sacrifice that leaves a bad position');
+assert.strictEqual(cls({ sacrifice: true, bestScore: 80, playedScore: -100 }), 'mistake', 'an unsound sacrifice');
+// Great: the best move when every alternative changes the outcome.
+assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -400 }), 'great', 'only move that holds');
+assert.strictEqual(cls({ isBest: true, bestScore: 450, secondScore: 50 }), 'great', 'only move that keeps the win');
+assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: -200 }), 'best', 'the alternative still holds');
+assert.strictEqual(cls({ isBest: true, bestScore: 1200, secondScore: 500 }), 'best', 'still winning either way');
 assert.strictEqual(cls({ isBest: true, bestScore: 150, secondScore: 120 }), 'best');
+assert.strictEqual(cls({ isBest: true, bestScore: 150 }), 'best', 'no great without an exact second score');
+assert.strictEqual(cls({ isBest: true, bestScore: 29900, secondScore: 0 }), 'great', 'the only mate, when every other move loses');
+assert.strictEqual(cls({ isBest: true, bestScore: 29900, secondScore: 0, mates: true }), 'best', 'checkmate itself is best, not great');
+// Newer players get gentler limits for great moves.
+assert.strictEqual(cls({ isBest: true, bestScore: 420, secondScore: 270, rating: 2400 }), 'best');
+assert.strictEqual(cls({ isBest: true, bestScore: 420, secondScore: 270, rating: 900 }), 'great');
 // A move better than the engine's own estimate is never penalised.
 assert.strictEqual(cls({ bestScore: 0, playedScore: 40 }), 'best');
 

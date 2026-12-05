@@ -33,7 +33,9 @@ and trainer are embedded in this one file, so it also works offline.
   both sides' accuracy and a **played like** rating (the level on Arbiter's
   scale that the moves resemble), an evaluation graph, counts of each move
   class, the key moments and a comment on every move, with an arrow showing
-  the best move.
+  the best move. Moves are graded by the expected points they give away, as
+  chess.com's Game Review does, not by how far the evaluation bar moves (see
+  [docs/REVIEW.md](docs/REVIEW.md)).
   **Practice** from any position against a bot with the coach on.
 - **Rating**: rated games move your Arbiter rating (Elo, starting at 1000;
   the first ten games are provisional and move faster). The Rating tab shows

@@ -503,7 +503,7 @@
       date: Date.now(), mode: opts.mode, bot: opts.bot || null, human: opts.human || 'w', startFen: opts.startFen || START_FEN,
       moves: [], sans: [], fens: [opts.startFen || START_FEN], result: null, reason: null, tc: opts.tc || 'none',
       clock: null, ratingDelta: null, ratingAfter: null, takebacks: 0, hints: 0, evals: {}, coach: {}, review: null,
-      white: opts.white || null, black: opts.black || null
+      white: opts.white || null, black: opts.black || null, whiteElo: opts.whiteElo || null, blackElo: opts.blackElo || null
     };
   }
   function botOf(g) { return g && g.bot ? C.botById(g.bot) : null; }
@@ -833,12 +833,31 @@
       if (view === g.moves.length && ply === view) setEvalBar(whiteScore(e.score, sideOf(g.fens[ply])));
     });
   }
+  // Score of the best move other than the one played at `ply` (cached).
+  function secondAt(g, ply, time) {
+    g.seconds = g.seconds || {};
+    var uci = g.moves[ply], fen = g.fens[ply];
+    var hit = g.seconds[ply];
+    if (hit && hit.uci === uci && hit.fen === fen) return Promise.resolve(hit);
+    return analyse({ fen: g.startFen, moves: g.moves.slice(0, ply), depth: 30, time: time, exclude: [uci] },
+      function () { return game === g && g.moves[ply] === uci; })
+      .then(function (res) {
+        if (!res || game !== g || g.moves[ply] !== uci) return null;
+        return (g.seconds[ply] = { score: res.score, best: res.best, uci: uci, fen: fen });
+      });
+  }
   function coachJudge(ply) {
     var g = game, uci = g.moves[ply];
     Promise.all([evalAt(g, ply, 700), evalAt(g, ply + 1, 700)]).then(function (pair) {
       var before = pair[0], after = pair[1];
-      if (!before || !after || game !== g || g.moves[ply] !== uci) return;
-      var verdict = judgeMove(g, ply, before, after);
+      if (!before || !after || game !== g || g.moves[ply] !== uci) return null;
+      var second = needsSecond(g, ply, before) ? secondAt(g, ply, 500) : Promise.resolve(null);
+      return second.then(function (alt) { return [before, after, alt]; });
+    }).then(function (triple) {
+      if (!triple) return;
+      var before = triple[0], after = triple[1];
+      if (game !== g || g.moves[ply] !== uci) return;
+      var verdict = judgeMove(g, ply, before, after, triple[2], g.coach[ply - 1]);
       g.coach[ply] = verdict;
       if (view === ply + 1) { board.setBadge(indexOfAlg(uci.slice(2, 4)), verdict.cls); setEvalBar(whiteScore(after.score, sideOf(g.fens[ply + 1]))); }
       g.feedback = { ply: ply, verdict: verdict };
@@ -848,22 +867,68 @@
       persistCurrent();
     });
   }
-  // Classify the move from position `ply` using analyses before and after it.
-  function judgeMove(g, ply, before, after) {
+  // Each side's rating, for the expected-points curve: the player's rating
+  // when the game was played, the bot's, or an imported game's Elo tags.
+  function sideRatings(g) {
+    var out = { w: null, b: null }, bot = botOf(g);
+    if (bot && (g.mode === 'rated' || g.mode === 'training')) {
+      var mine = g.mode === 'rated' && typeof g.ratingAfter === 'number' && typeof g.ratingDelta === 'number' ? g.ratingAfter - g.ratingDelta : profile.rating;
+      out[g.human] = mine; out[other(g.human)] = bot.rating;
+    } else if (g.mode === 'imported') { out.w = g.whiteElo || null; out.b = g.blackElo || null; }
+    else { out.w = profile.rating; out.b = profile.rating; }
+    return out;
+  }
+  // Material the opponent can win straight after move m, less what m captured.
+  // At least SACRIFICE (an exchange or more, and never just pawns) counts as a
+  // piece sacrifice.
+  var SACRIFICE = 150, PIECE_VALUE = [0, 100, 320, 330, 500, 900, 0];
+  function sacrificeValue(p, m) {
+    var captured = API.mEp(m) ? 100 : API.mCap(m) ? PIECE_VALUE[API.mCap(m) & 7] : 0;
+    if (API.mPromo(m)) return 0;
+    p.makeMove(m);
+    var most = 0;
+    p.legalMoves().forEach(function (c) {
+      var target = API.mCap(c) & 7;
+      if (API.mEp(c) || target < 2 || target > 5) return;
+      var gain = API.see(p, c);
+      if (gain > most) most = gain;
+    });
+    p.unmakeMove();
+    return most - captured;
+  }
+  function givesMate(p, m) {
+    p.makeMove(m);
+    var mate = p.inCheck(p.side) && !p.legalMoves().length;
+    p.unmakeMove();
+    return mate;
+  }
+  function isBookMove(p, uci, ply) { return ply < 24 && API.bookMoves(p).some(function (b) { return uciOf(b) === uci; }); }
+  // Great and brilliant need the best alternative's exact score, from a
+  // search that leaves the played move out. Only the best move or a sacrifice
+  // can be either, so only those are searched again.
+  function needsSecond(g, ply, before) {
     var p = buildPosition(g.startFen, g.moves.slice(0, ply)), uci = g.moves[ply], m = findMove(p, uci);
-    var book = ply < 24 && API.bookMoves(p).some(function (b) { return uciOf(b) === uci; });
-    var mover = p.side;
-    var seeValue = API.see(p, m, true), captured = API.mCap(m) ? [0, 100, 320, 330, 500, 900, 0][API.mCap(m) & 7] : 0;
-    var sacrifice = !API.mPromo(m) && seeValue <= -200 && (API.mCap(m) ? captured < 300 : true);
+    if (!m || !before || p.legalMoves().length < 2 || isBookMove(p, uci, ply) || givesMate(p, m)) return false;
+    return before.best === uci || sacrificeValue(p, m) >= SACRIFICE;
+  }
+  // Classify the move from position `ply` using analyses before and after it,
+  // and of the best other move (`second`, optional). `prev` is the verdict on
+  // the opponent's move before it.
+  function judgeMove(g, ply, before, after, second, prev) {
+    var p = buildPosition(g.startFen, g.moves.slice(0, ply)), uci = g.moves[ply], m = findMove(p, uci);
+    var mover = p.side === API.WHITE ? 'w' : 'b';
+    var legalCount = p.legalMoves().length;
+    var book = isBookMove(p, uci, ply);
+    var sacrifice = sacrificeValue(p, m) >= SACRIFICE;
     var playedScore = -after.score;
-    var prev = ply > 0 ? g.coach[ply - 1] || (g.review && g.review.moves[ply - 1]) : null;
-    var second = before.list && before.list.length > 1 ? before.list[1].score : null;
-    var verdict = C.classifyMove({ bestScore: before.score, playedScore: playedScore, isBest: before.best === uci,
-      secondScore: second, book: book, sacrifice: sacrifice, opponentErred: !!prev && (prev.cls === 'mistake' || prev.cls === 'blunder') });
+    var secondScore = second && typeof second.score === 'number' ? second.score : null;
+    var verdict = C.classifyMove({ bestScore: before.score, playedScore: playedScore, isBest: before.best === uci, secondScore: secondScore,
+      legalCount: legalCount, rating: sideRatings(g)[mover], book: book, sacrifice: sacrifice, mates: givesMate(p, m),
+      opponentErred: !!prev && (prev.cls === 'mistake' || prev.cls === 'blunder' || prev.cls === 'miss') });
     var bestSan = null;
     if (before.best) { var bm = findMove(p, before.best); if (bm) bestSan = API.toSAN(p, bm); }
-    return { cls: verdict.cls, accuracy: verdict.accuracy, drop: verdict.drop, san: g.sans[ply], best: before.best, bestSan: bestSan,
-      before: whiteScore(before.score, mover === API.WHITE ? 'w' : 'b'), after: whiteScore(playedScore, mover === API.WHITE ? 'w' : 'b'), color: mover === API.WHITE ? 'w' : 'b' };
+    return { cls: verdict.cls, accuracy: verdict.accuracy, drop: verdict.drop, loss: verdict.loss, san: g.sans[ply], best: before.best, bestSan: bestSan,
+      before: whiteScore(before.score, mover), after: whiteScore(playedScore, mover), color: mover };
   }
   function showHint() {
     if (!game || game.result || game.mode !== 'training' || !humanTurn()) return;
@@ -996,10 +1061,10 @@
   function compactGame(g) {
     return { id: g.id, date: g.date, mode: g.mode, bot: g.bot, human: g.human, startFen: g.startFen, moves: g.moves, sans: g.sans,
       result: g.result, reason: g.reason, tc: g.tc, ratingDelta: g.ratingDelta, ratingAfter: g.ratingAfter, takebacks: g.takebacks,
-      hints: g.hints, white: g.white, black: g.black, review: g.review };
+      hints: g.hints, white: g.white, black: g.black, whiteElo: g.whiteElo || null, blackElo: g.blackElo || null, review: g.review };
   }
   function expandGame(r) {
-    var g = newGameRecord({ mode: r.mode, bot: r.bot, human: r.human, startFen: r.startFen, tc: r.tc, white: r.white, black: r.black });
+    var g = newGameRecord({ mode: r.mode, bot: r.bot, human: r.human, startFen: r.startFen, tc: r.tc, white: r.white, black: r.black, whiteElo: r.whiteElo, blackElo: r.blackElo });
     Object.assign(g, { id: r.id, date: r.date, result: r.result, reason: r.reason, ratingDelta: r.ratingDelta, ratingAfter: r.ratingAfter,
       takebacks: r.takebacks || 0, hints: r.hints || 0, review: r.review || null });
     var p = new API.Position(g.startFen);
@@ -1056,32 +1121,52 @@
     setView('review');
     if (g.review && g.review.complete) { showPly(view || 0, false); return; }
     var run = ++reviewRun, time = REVIEW_TIME[settings.depth] || 600, total = g.moves.length + 1, evals = [];
-    g.reviewProgress = 0;
+    g.reviewProgress = 0; g.reviewStage = 'moves';
     renderPanel();
+    var seconds = {}, candidates = null;
+    // After every position is analysed, search again (leaving the played move
+    // out) where a move may be great or brilliant.
+    var check = function (i) {
+      if (run !== reviewRun || game !== g) return;
+      if (i >= candidates.length) { completeReview(g, evals, seconds); return; }
+      var ply = candidates[i];
+      g.reviewStage = 'checking';
+      analysisEngine.search({ fen: g.startFen, moves: g.moves.slice(0, ply), depth: 30, time: Math.round(time * 0.6), exclude: [g.moves[ply]] }).then(function (res) {
+        if (run !== reviewRun || game !== g) return;
+        seconds[ply] = { score: res.score, best: res.best };
+        g.reviewProgress = 0.85 + 0.15 * (i + 1) / candidates.length; updateProgress(g);
+        check(i + 1);
+      }, function () { if (run === reviewRun) toast('Review stopped'); });
+    };
     var step = function (ply) {
       if (run !== reviewRun || game !== g) return;
-      if (ply >= total) { completeReview(g, evals); return; }
+      if (ply >= total) {
+        candidates = [];
+        for (var k = 0; k < g.moves.length; k++) if (evals[k] && evals[k].best && needsSecond(g, k, evals[k])) candidates.push(k);
+        check(0);
+        return;
+      }
       var p = buildPosition(g.startFen, g.moves.slice(0, ply)), status = API.gameStatus(p);
       if (status.over) {
         var score = status.reason === 'checkmate' ? -MATE : 0;
         evals[ply] = { score: score, best: null, list: [] };
-        g.reviewProgress = (ply + 1) / total; updateProgress(g); step(ply + 1); return;
+        g.reviewProgress = 0.85 * (ply + 1) / total; updateProgress(g); step(ply + 1); return;
       }
       analysisEngine.search({ fen: g.startFen, moves: g.moves.slice(0, ply), depth: 30, time: time }).then(function (res) {
         if (run !== reviewRun || game !== g) return;
         evals[ply] = { score: res.score, best: res.best, list: res.list };
-        g.reviewProgress = (ply + 1) / total; updateProgress(g);
+        g.reviewProgress = 0.85 * (ply + 1) / total; updateProgress(g);
         step(ply + 1);
       }, function () { if (run === reviewRun) toast('Review stopped'); });
     };
     step(0);
   }
-  function completeReview(g, evals) {
+  function completeReview(g, evals, seconds) {
     var moves = [];
     g.review = { complete: true, evals: [], moves: moves, time: REVIEW_TIME[settings.depth] || 600 };
     evals.forEach(function (e, ply) { g.review.evals[ply] = { white: whiteScore(e.score, sideOf(g.fens[ply])), best: e.best }; });
     for (var ply = 0; ply < g.moves.length; ply++) {
-      var verdict = judgeMove(g, ply, evals[ply], evals[ply + 1]);
+      var verdict = judgeMove(g, ply, evals[ply], evals[ply + 1], seconds && seconds[ply], moves[ply - 1]);
       moves.push({ cls: verdict.cls, accuracy: verdict.accuracy, best: verdict.best, bestSan: verdict.bestSan, san: verdict.san, color: verdict.color, before: verdict.before, after: verdict.after });
     }
     g.review.summary = C.summarize(moves);
@@ -1094,7 +1179,8 @@
     var bar = document.querySelector('.progress i');
     if (bar) bar.style.width = Math.round(g.reviewProgress * 100) + '%';
     var label = document.querySelector('.progress-label');
-    if (label) label.textContent = 'Analysing move ' + Math.min(g.moves.length, Math.round(g.reviewProgress * (g.moves.length + 1))) + ' of ' + g.moves.length + '…';
+    if (label) label.textContent = g.reviewStage === 'checking' ? 'Checking the critical moves…'
+      : 'Analysing move ' + Math.min(g.moves.length, Math.round(g.reviewProgress / 0.85 * (g.moves.length + 1))) + ' of ' + g.moves.length + '…';
   }
 
   /* ============================== panels ============================ */
@@ -1562,7 +1648,8 @@
     var parsed = C.parsePgn(text);
     if (!parsed.moves.length) throw new Error('No moves found in that PGN');
     var fen = parsed.tags.FEN || START_FEN;
-    var g = newGameRecord({ mode: 'imported', startFen: fen, white: parsed.tags.White, black: parsed.tags.Black });
+    var elo = function (tag) { var n = parseInt(parsed.tags[tag], 10); return n >= 100 && n <= 3500 ? n : null; };
+    var g = newGameRecord({ mode: 'imported', startFen: fen, white: parsed.tags.White, black: parsed.tags.Black, whiteElo: elo('WhiteElo'), blackElo: elo('BlackElo') });
     var p = new API.Position(fen);
     parsed.moves.forEach(function (san, i) {
       var m = API.parseSAN(p, san);
@@ -1575,7 +1662,7 @@
     return g;
   }
   function copyPgn(g) {
-    var bot = botOf(g), you = 'You', tags = { Event: g.mode === 'rated' ? 'Rated game' : g.mode === 'training' ? 'Training game' : 'Arbiter game', Site: 'Arbiter',
+    var bot = botOf(g), you = myName(), tags = { Event: g.mode === 'rated' ? 'Rated game' : g.mode === 'training' ? 'Training game' : 'Arbiter game', Site: 'Arbiter',
       Date: new Date(g.date).toISOString().slice(0, 10).replace(/-/g, '.'), White: g.white || (bot ? (g.human === 'w' ? you : bot.name) : 'White'),
       Black: g.black || (bot ? (g.human === 'b' ? you : bot.name) : 'Black'), Result: g.result || '*' };
     if (g.startFen !== START_FEN) { tags.SetUp = '1'; tags.FEN = g.startFen; }

@@ -3,7 +3,7 @@
  * Web Workers through ArbiterEngineClient; this file never blocks on search. */
 (function () {
   'use strict';
-  var API = self.ChessAPI, C = self.ArbiterCoach, PIECES = self.ArbiterPieces, EC = self.ArbiterEngineClient;
+  var API = self.ChessAPI, C = self.ArbiterCoach, PIECES = self.ArbiterPieces, EC = self.ArbiterEngineClient, ACC = self.ArbiterAccounts;
   var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   var MATE = API.MATE;
@@ -27,6 +27,29 @@
   }
   function load(key, fallback) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+
+  /* ============================ accounts ============================ */
+  // Rating, games, bot choice and the game in progress are kept per account
+  // (web/accounts.js); settings and the engine lab stay per browser.
+  function safeStorage() {
+    try { var s = self.localStorage; s.getItem('arbiter.probe'); return s; } catch (e) {
+      var mem = {};
+      return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; } };
+    }
+  }
+  var accounts = ACC.create({ storage: safeStorage(), crypto: self.crypto, fetch: self.fetch ? self.fetch.bind(self) : null,
+    config: self.ArbiterConfig || {}, urlHash: self.location ? self.location.hash : '' });
+  function me() { return accounts.user(); }
+  function myName() { var u = me(); return u ? u.username : 'You'; }
+  function myInitial() { return myName().charAt(0).toUpperCase(); }
+  var syncTimer = null;
+  function userSave(name, value) {
+    var ok = accounts.save(name, value);
+    var u = me();
+    if ((name === 'profile' || name === 'games') && u && u.kind === 'cloud') { clearTimeout(syncTimer); syncTimer = setTimeout(pushToCloud, 1500); }
+    return ok;
+  }
   var toastTimer = null;
   function toast(text) {
     var t = $('toast'); t.textContent = text; t.classList.add('on');
@@ -451,16 +474,20 @@
 
   /* ============================== state ============================== */
   var board = new Board($('board'));
-  var profile = load('arbiter.profile.v1', null);
-  if (!C.validProfile(profile)) profile = C.newProfile();
-  var savedGames = load('arbiter.games.v1', []);
-  if (!Array.isArray(savedGames)) savedGames = [];
-  var setup = Object.assign({ bot: null, color: 'w', tc: 'none', mode: 'rated' }, load('arbiter.setup.v1', {}));
-  if (!C.botById(setup.bot)) {
-    var closest = C.BOTS[0];
-    C.BOTS.forEach(function (b) { if (Math.abs(b.rating - profile.rating) < Math.abs(closest.rating - profile.rating)) closest = b; });
-    setup.bot = closest.id;
+  var profile = null, savedGames = [], setup = null;
+  function loadUserData() {
+    profile = accounts.load('profile', null);
+    if (!C.validProfile(profile)) profile = C.newProfile();
+    savedGames = accounts.load('games', []);
+    if (!Array.isArray(savedGames)) savedGames = [];
+    setup = Object.assign({ bot: null, color: 'w', tc: 'none', mode: 'rated' }, accounts.load('setup', {}));
+    if (!C.botById(setup.bot)) {
+      var closest = C.BOTS[0];
+      C.BOTS.forEach(function (b) { if (Math.abs(b.rating - profile.rating) < Math.abs(closest.rating - profile.rating)) closest = b; });
+      setup.bot = closest.id;
+    }
   }
+  loadUserData();
   var game = null;      // the game on the board
   var live = null;      // Position with full history for the game's latest ply
   var view = 0;         // ply shown on the board
@@ -492,11 +519,11 @@
     var g = game, bot = botOf(g);
     if (!g) {
       var preview = C.botById(setup.bot);
-      if (color === board.orientation) return { name: 'You', rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: 'Y' };
+      if (color === board.orientation) return { name: myName(), rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: myInitial() };
       return { name: preview.name, rating: preview.rating, color: preview.color, initial: preview.name[0] };
     }
     if (g && (g.mode === 'rated' || g.mode === 'training') && bot) {
-      if (color === g.human) return { name: 'You', rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: 'Y' };
+      if (color === g.human) return { name: myName(), rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: myInitial() };
       return { name: bot.name, rating: bot.rating, color: bot.color, initial: bot.name[0] };
     }
     var tagName = g && (color === 'w' ? g.white : g.black);
@@ -736,7 +763,7 @@
       var outcome = C.applyResult(profile, bot, score, Date.now());
       profile = outcome.profile;
       game.ratingDelta = outcome.delta; game.ratingAfter = profile.rating;
-      save('arbiter.profile.v1', profile);
+      userSave('profile', profile);
       renderRatingChip();
       renderPlayers();
     }
@@ -744,7 +771,7 @@
     updateInteractivity();
     renderMoveList();
     if (!aborted && game.moves.length) storeGame(game);
-    save('arbiter.current.v1', null);
+    userSave('current', null);
     if (game.mode === 'rated' || game.mode === 'training') setTimeout(function () { showResultModal(); }, 350);
     else renderPanel();
   }
@@ -983,16 +1010,16 @@
     savedGames = savedGames.filter(function (s) { return s.id !== g.id; });
     savedGames.unshift(compactGame(g));
     savedGames = savedGames.slice(0, 40);
-    while (!save('arbiter.games.v1', savedGames) && savedGames.length > 1) savedGames.pop();
+    while (!userSave('games', savedGames) && savedGames.length > 1) savedGames.pop();
   }
   function persistCurrent() {
     if (!game || game.result || (game.mode !== 'rated' && game.mode !== 'training')) return;
     var record = compactGame(game);
     record.clock = game.clock; record.coach = game.coach;
-    save('arbiter.current.v1', record);
+    userSave('current', record);
   }
   function resumeCurrent() {
-    var r = load('arbiter.current.v1', null);
+    var r = accounts.load('current', null);
     if (!r || !Array.isArray(r.moves) || !C.botById(r.bot)) return false;
     try {
       var restored = expandGame(r);
@@ -1007,7 +1034,7 @@
       toast('Game resumed');
       afterTurnChange();
       return true;
-    } catch (e) { save('arbiter.current.v1', null); return false; }
+    } catch (e) { userSave('current', null); return false; }
   }
 
   /* ============================== review ============================ */
@@ -1058,6 +1085,7 @@
       moves.push({ cls: verdict.cls, accuracy: verdict.accuracy, best: verdict.best, bestSan: verdict.bestSan, san: verdict.san, color: verdict.color, before: verdict.before, after: verdict.after });
     }
     g.review.summary = C.summarize(moves);
+    g.review.playedLike = { w: C.playedLike(g.review.summary.w), b: C.playedLike(g.review.summary.b) };
     if (g.result || g.mode === 'imported') storeGame(g);
     renderPanel();
     showPly(Math.min(view, g.moves.length), false);
@@ -1107,7 +1135,7 @@
     body.appendChild(h('div', { class: 'bot-hero' }, [av, h('div', {}, [h('div', { class: 'who' }, [bot.name, h('span', { text: bot.rating })]), h('div', { class: 'bio', text: bot.bio })])]));
     var grid = h('div', { class: 'bot-grid' });
     C.BOTS.forEach(function (b) {
-      grid.appendChild(h('button', { class: b.id === setup.bot ? 'on' : '', 'aria-label': b.name + ' ' + b.rating, onclick: function () { setup.bot = b.id; save('arbiter.setup.v1', setup); renderPanel(); } },
+      grid.appendChild(h('button', { class: b.id === setup.bot ? 'on' : '', 'aria-label': b.name + ' ' + b.rating, onclick: function () { setup.bot = b.id; userSave('setup', setup); renderPanel(); } },
         [h('div', { class: 'avatar', text: b.name[0], style: 'background:' + b.color }), h('small', { text: b.rating })]));
     });
     body.appendChild(grid);
@@ -1117,19 +1145,19 @@
       var icon = h('i', { class: 'kpiece' });
       icon.style.backgroundImage = c[0] === 'r' ? 'linear-gradient(90deg,#fff 50%,#333 50%)' : PIECES.dataUri(c[0], 'k');
       if (c[0] === 'r') { icon.style.borderRadius = '50%'; icon.style.backgroundSize = '100%'; }
-      seg.appendChild(h('button', { class: setup.color === c[0] ? 'on' : '', onclick: function () { setup.color = c[0]; save('arbiter.setup.v1', setup); renderPanel(); } }, [icon, c[1]]));
+      seg.appendChild(h('button', { class: setup.color === c[0] ? 'on' : '', onclick: function () { setup.color = c[0]; userSave('setup', setup); renderPanel(); } }, [icon, c[1]]));
     });
     body.appendChild(seg);
     body.appendChild(h('div', { class: 'section-label', text: 'Time control' }));
     var chips = h('div', { class: 'chips' });
     C.TIME_CONTROLS.forEach(function (t) {
-      chips.appendChild(h('button', { class: setup.tc === t.id ? 'on' : '', onclick: function () { setup.tc = t.id; save('arbiter.setup.v1', setup); renderPanel(); } }, [t.label]));
+      chips.appendChild(h('button', { class: setup.tc === t.id ? 'on' : '', onclick: function () { setup.tc = t.id; userSave('setup', setup); renderPanel(); } }, [t.label]));
     });
     body.appendChild(chips);
     body.appendChild(h('div', { class: 'section-label', text: 'Mode' }));
     var modes = h('div', { class: 'seg' });
     [['rated', 'Rated'], ['training', 'Training']].forEach(function (m) {
-      modes.appendChild(h('button', { class: setup.mode === m[0] ? 'on' : '', onclick: function () { setup.mode = m[0]; save('arbiter.setup.v1', setup); renderPanel(); } }, [m[1]]));
+      modes.appendChild(h('button', { class: setup.mode === m[0] ? 'on' : '', onclick: function () { setup.mode = m[0]; userSave('setup', setup); renderPanel(); } }, [m[1]]));
     });
     body.appendChild(modes);
     body.appendChild(h('div', { class: 'mode-note', text: setup.mode === 'rated'
@@ -1289,6 +1317,10 @@
         h('div', { class: 'acc' + (color === 'w' ? ' w' : ''), text: s[color].accuracy === null ? '–' : s[color].accuracy.toFixed(1) })]);
     }
     body.appendChild(h('div', { class: 'review-top' }, [side('w'), h('div', { class: 'lbl', text: 'Accuracy' }), side('b')]));
+    var pl = playedLikeOf(g);
+    function plBox(color) { return h('div', { class: 'pl-box' + (color === 'w' ? ' w' : ''), text: pl[color] === null ? '–' : String(pl[color]) }); }
+    body.appendChild(h('div', { class: 'review-top played-like', title: 'The rating on Arbiter’s scale that this play resembles, from the accuracy of the moves after the opening book' },
+      [plBox('w'), h('div', { class: 'lbl', text: 'Played like' }), plBox('b')]));
     body.appendChild(evalGraph(g));
     var table = h('table', { class: 'counts' });
     C.CLASS_ORDER.forEach(function (cls) {
@@ -1309,6 +1341,13 @@
     if (keys.children.length) { body.appendChild(h('div', { class: 'section-label', text: 'Key moments' })); body.appendChild(keys); }
     panel.appendChild(body);
     panel.appendChild(h('div', { class: 'panel-foot dock' }, [h('button', { class: 'btn primary block', onclick: function () { openMoment(view || 1); } }, ['Step through the moves'])]));
+  }
+  // Older saved reviews have no stored estimate; work it out from the summary.
+  function playedLikeOf(g) {
+    var r = g.review || {};
+    if (r.playedLike) return r.playedLike;
+    var s = r.summary;
+    return { w: s ? C.playedLike(s.w) : null, b: s ? C.playedLike(s.b) : null };
   }
   function moveNumberLabel(g, i) {
     var startBlack = sideOf(g.startFen) === 'b', number = +g.startFen.split(' ')[5] || 1;
@@ -1382,12 +1421,17 @@
   }
 
   function renderProfile(panel) {
-    panel.appendChild(head('Your rating', 'Arbiter scale · rated games vs bots'));
+    var u = me(), accountLine = !u ? '' : u.kind === 'guest' ? 'Guest · your rating and games are not saved' :
+      u.kind === 'cloud' ? 'Signed in' + (u.email ? ' · ' + u.email : '') : 'Account saved in this browser';
+    var top = head(myName(), accountLine);
+    if (u) top.appendChild(h('button', { class: 'btn small', onclick: u.kind === 'guest' ? signOut : function () { confirmDialog('Sign out of ' + u.username + '?', 'Sign out', signOut); } },
+      [u.kind === 'guest' ? 'Sign in' : 'Sign out']));
+    panel.appendChild(top);
     var body = h('div', { class: 'panel-body' });
     var p = profile;
     body.appendChild(h('div', { class: 'rating-card' }, [
-      h('div', { class: 'avatar', text: 'Y', style: 'width:64px;height:64px;font-size:28px;background:#7DB34E' }),
-      h('div', {}, [h('div', { class: 'num', text: String(p.rating) }),
+      h('div', { class: 'avatar', text: myInitial(), style: 'width:64px;height:64px;font-size:28px;background:#7DB34E' }),
+      h('div', {}, [h('div', { class: 'label', text: 'Rating' }), h('div', { class: 'num', text: String(p.rating) }),
         p.games < 10 ? h('div', { class: 'prov', text: 'Provisional · ' + (10 - p.games) + ' more rated game' + (10 - p.games === 1 ? '' : 's') }) : null,
         h('div', { class: 'meta', text: 'Peak ' + p.peak + ' · ' + p.games + ' rated game' + (p.games === 1 ? '' : 's') })])
     ]));
@@ -1401,7 +1445,7 @@
     body.appendChild(gamesList(20));
     body.appendChild(h('div', { class: 'mode-note', text: 'Ratings start at ' + C.START_RATING + '. Each bot has a fixed rating on Arbiter’s scale; wins against stronger bots gain more. These numbers are not FIDE or chess-site ratings.' }));
     body.appendChild(h('button', { class: 'btn ghost small', style: 'margin-top:12px', onclick: function () {
-      confirmDialog('Reset your rating and game history?', 'Reset', function () { profile = C.newProfile(); save('arbiter.profile.v1', profile); savedGames = []; save('arbiter.games.v1', savedGames); renderRatingChip(); renderPanel(); });
+      confirmDialog('Reset your rating and game history?', 'Reset', function () { profile = C.newProfile(); userSave('profile', profile); savedGames = []; userSave('games', savedGames); renderRatingChip(); renderPanel(); });
     } }, ['Reset rating']));
     panel.appendChild(body);
   }
@@ -1442,7 +1486,11 @@
       } else { label = r.result === '1-0' ? '1' : r.result === '0-1' ? '0' : '½'; }
       var title = bot ? 'vs ' + bot.name + ' (' + bot.rating + ')' : (r.white || 'White') + ' – ' + (r.black || 'Black');
       var meta = [r.mode === 'rated' ? 'Rated' : r.mode === 'training' ? 'Training' : r.mode === 'imported' ? 'Imported' : 'Analysis', Math.ceil(r.moves.length / 2) + ' moves'];
-      if (r.review && r.review.summary && (r.mode === 'rated' || r.mode === 'training')) { var acc = r.review.summary[r.human].accuracy; if (acc !== null) meta.push(acc.toFixed(0) + '% acc'); }
+      if (r.review && r.review.summary && (r.mode === 'rated' || r.mode === 'training')) {
+        var acc = r.review.summary[r.human].accuracy, like = playedLikeOf(r)[r.human];
+        if (acc !== null) meta.push(acc.toFixed(0) + '% acc');
+        if (like !== null) meta.push('played like ' + like);
+      }
       var right = h('div', { class: 'd' }, [timeAgo(r.date)]);
       if (r.ratingDelta !== null && r.ratingDelta !== undefined) right.insertBefore(h('div', { class: 'delta ' + (r.ratingDelta >= 0 ? 'up' : 'down'), text: (r.ratingDelta >= 0 ? '+' : '') + r.ratingDelta }), right.firstChild);
       wrap.appendChild(h('button', { onclick: function () { openSaved(r); } }, [h('span', { class: 'res ' + outcome, text: label }),
@@ -1479,7 +1527,7 @@
     var bot = botOf(g), human = g.human;
     var won = g.result === (human === 'w' ? '1-0' : '0-1'), lost = g.result === (human === 'w' ? '0-1' : '1-0');
     var title = g.reason === 'aborted' ? 'Game aborted' : won ? 'You won!' : lost ? bot.name + ' won' : 'Draw';
-    var you = h('div', { class: 'avatar', text: 'Y', style: 'background:#7DB34E' });
+    var you = h('div', { class: 'avatar', text: myInitial(), style: 'background:#7DB34E' });
     var them = h('div', { class: 'avatar', text: bot.name[0], style: 'background:' + bot.color });
     var score = g.result === '1/2-1/2' ? '½ – ½' : won ? '1 – 0' : '0 – 1';
     var delta = null;
@@ -1565,7 +1613,185 @@
         toggle('Always promote to queen', 'autoQueen'),
         choice('Piece animation', 'anim', [['off', 'Off'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']]),
         choice('Review depth', 'depth', [['quick', 'Quick'], ['standard', 'Standard'], ['deep', 'Deep']]),
+        me() ? h('div', { class: 'setting' }, [h('span', { text: me().kind === 'guest' ? 'Playing as a guest' : 'Signed in as ' + me().username }),
+          h('button', { class: 'btn small', onclick: function () { m.remove(); signOut(); } }, [me().kind === 'guest' ? 'Sign in' : 'Sign out'])]) : null,
         h('div', { class: 'row', style: 'margin-top:14px' }, [h('button', { class: 'btn block', onclick: function () { m.remove(); } }, ['Done'])])])]));
+  }
+
+  /* ======================= sign-in and accounts ===================== */
+  var LOGO = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2.5l2.2 4.4 4.8.7-3.5 3.4.8 4.8L12 13.5l-4.3 2.3.8-4.8L5 7.6l4.8-.7z"/><rect x="6" y="17.5" width="12" height="4" rx="1.2"/></svg>';
+  function showAuth(notice) {
+    var old = $('authScreen');
+    if (old) old.remove();
+    document.body.classList.add('locked');
+    var cloud = accounts.mode === 'cloud';
+    var mode = !cloud && !accounts.deviceUsernames().length ? 'signup' : 'signin';
+    function resetForm() {
+      card.innerHTML = '';
+      card.appendChild(h('div', { class: 'auth-brand' }, [h('span', { class: 'logo', html: LOGO }), h('span', { text: 'Arbiter' })]));
+      card.appendChild(h('h1', { id: 'authTitle', text: 'Reset your password' }));
+      card.appendChild(h('p', { class: 'auth-sub', text: 'Enter the email you signed up with and we will send you a link to choose a new password.' }));
+      var form = h('form', { class: 'auth-form', novalidate: true });
+      var email = field('Email', { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' });
+      var err = h('div', { class: 'auth-error', role: 'alert' });
+      var submit = h('button', { class: 'btn primary block', type: 'submit' }, ['Send reset link']);
+      form.appendChild(email.wrap); form.appendChild(err); form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submit.disabled) return;
+        err.textContent = ''; submit.disabled = true; submit.textContent = 'Sending…';
+        accounts.requestPasswordReset(email.input.value).then(function () {
+          mode = 'signin';
+          render('If ' + email.input.value.trim() + ' has an account, a reset link is on its way. Open it on this device.');
+        }, function (failure) { err.textContent = failure.message; submit.disabled = false; submit.textContent = 'Send reset link'; });
+      });
+      card.appendChild(form);
+      card.appendChild(h('button', { class: 'auth-link', type: 'button', onclick: function () { render(); } }, ['Back to sign in']));
+      setTimeout(function () { email.input.focus({ preventScroll: true }); }, 30);
+    }
+    var card = h('div', { class: 'auth-card' });
+    var screen = h('div', { class: 'auth', id: 'authScreen', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'authTitle' }, [card]);
+    function field(label, attrs) {
+      var input = h('input', attrs);
+      return { input: input, wrap: h('label', { class: 'field' }, [h('span', { text: label }), input]) };
+    }
+    function render(message) {
+      card.innerHTML = '';
+      card.appendChild(h('div', { class: 'auth-brand' }, [h('span', { class: 'logo', html: LOGO }), h('span', { text: 'Arbiter' })]));
+      card.appendChild(h('h1', { id: 'authTitle', text: mode === 'signin' ? 'Welcome back' : 'Create your account' }));
+      card.appendChild(h('p', { class: 'auth-sub', text: mode === 'signin' ? 'Sign in to pick up your rating, games and progress.' : 'Your rating, games and progress are kept in your account.' }));
+      var tabs = h('div', { class: 'auth-tabs', role: 'tablist' });
+      [['signin', 'Sign in'], ['signup', 'Create account']].forEach(function (t) {
+        tabs.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(mode === t[0]), class: mode === t[0] ? 'on' : '', onclick: function () { mode = t[0]; render(); } }, [t[1]]));
+      });
+      card.appendChild(tabs);
+      if (message) card.appendChild(h('div', { class: 'auth-info', role: 'status', text: message }));
+      var form = h('form', { class: 'auth-form', novalidate: true }), user, email = null, pass, keep = null;
+      if (mode === 'signup') {
+        user = field('Username', { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 20 });
+        form.appendChild(user.wrap);
+        if (cloud) { email = field('Email', { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' }); form.appendChild(email.wrap); }
+        pass = field('Password', { type: 'password', name: 'password', autocomplete: 'new-password', minlength: ACC.MIN_PASSWORD });
+        form.appendChild(pass.wrap);
+        var legacy = accounts.legacySummary();
+        if (legacy) {
+          keep = h('input', { type: 'checkbox', checked: true });
+          var what = [];
+          if (legacy.ratedGames) what.push('rating ' + legacy.rating);
+          if (legacy.games) what.push(legacy.games + ' saved game' + (legacy.games === 1 ? '' : 's'));
+          form.appendChild(h('label', { class: 'check' }, [keep, h('span', { text: 'Move the progress already in this browser into this account (' + what.join(', ') + ')' })]));
+        }
+      } else {
+        user = field(cloud ? 'Email' : 'Username', cloud ? { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' }
+          : { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
+        pass = field('Password', { type: 'password', name: 'password', autocomplete: 'current-password' });
+        form.appendChild(user.wrap); form.appendChild(pass.wrap);
+        if (cloud) form.appendChild(h('button', { class: 'auth-link right', type: 'button', onclick: resetForm }, ['Forgot password?']));
+      }
+      var err = h('div', { class: 'auth-error', role: 'alert' });
+      var label = mode === 'signin' ? 'Sign in' : 'Create account';
+      var submit = h('button', { class: 'btn primary block', type: 'submit' }, [label]);
+      form.appendChild(err); form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submit.disabled) return;
+        err.textContent = ''; submit.disabled = true; submit.textContent = mode === 'signin' ? 'Signing in…' : 'Creating account…';
+        var job = mode === 'signin' ? accounts.signIn({ login: user.input.value.trim(), password: pass.input.value })
+          : accounts.signUp({ username: user.input.value.trim(), email: email ? email.input.value.trim() : null, password: pass.input.value, keepExisting: !!(keep && keep.checked) });
+        job.then(function (res) {
+          if (res && res.confirm) { mode = 'signin'; render('Almost done: open the link we sent to ' + res.email + ', then sign in here.'); return; }
+          enterAccount(true);
+        }, function (failure) {
+          err.textContent = failure && failure.message ? failure.message : 'Something went wrong. Try again.';
+          submit.disabled = false; submit.textContent = label;
+        });
+      });
+      card.appendChild(form);
+      card.appendChild(h('div', { class: 'auth-or' }, [h('span', { text: 'or' })]));
+      card.appendChild(h('button', { class: 'btn ghost block', type: 'button', onclick: function () { accounts.signInGuest(); enterAccount(true); } }, ['Play as a guest']));
+      card.appendChild(h('p', { class: 'auth-note', text: (cloud ? '' : 'Accounts are kept in this browser, on this device. ') + 'Guest games and ratings are not saved.' }));
+      setTimeout(function () { if (document.activeElement === document.body || !card.contains(document.activeElement)) user.input.focus({ preventScroll: true }); }, 30);
+    }
+    render(notice);
+    document.body.appendChild(screen);
+  }
+  // Load the signed-in account's data and show the app.
+  function enterAccount(fresh) {
+    var auth = $('authScreen');
+    if (auth) auth.remove();
+    document.body.classList.remove('locked');
+    stopEngines();
+    clearInterval(clockTimer);
+    game = null; live = null; view = 0;
+    loadUserData();
+    board.userArrows = []; board.userMarks = {};
+    board.setEngineArrows([]); board.setBadge(-1);
+    board.setPosition(START_FEN, false);
+    renderRatingChip();
+    renderPlayers();
+    if (!resumeCurrent()) setView('play');
+    var u = me();
+    if (fresh && u) toast(u.kind === 'guest' ? 'Playing as a guest' : 'Signed in as ' + u.username);
+    if (u && u.kind === 'cloud') syncFromCloud();
+  }
+  function newPasswordDialog() {
+    var input = h('input', { type: 'password', autocomplete: 'new-password', minlength: ACC.MIN_PASSWORD, 'aria-label': 'New password' });
+    var err = h('div', { class: 'auth-error', role: 'alert' });
+    var save = h('button', { class: 'btn primary', style: 'font-size:16px;padding:11px' }, ['Save password']);
+    var m = modal(h('div', { class: 'dialog' }, [h('div', { class: 'hd' }, [h('h3', { text: 'Choose a new password', style: 'font-size:20px' })]),
+      h('div', { class: 'bd' }, [h('label', { class: 'field' }, [h('span', { text: 'New password' }), input]), err,
+        h('div', { class: 'row' }, [h('button', { class: 'btn', onclick: function () { m.remove(); } }, ['Later']), save])])]));
+    save.onclick = function () {
+      err.textContent = ''; save.disabled = true;
+      accounts.updatePassword(input.value).then(function () { m.remove(); toast('Password changed'); },
+        function (failure) { err.textContent = failure.message; save.disabled = false; });
+    };
+    input.focus();
+  }
+  function signOut() {
+    var u = me();
+    stopEngines();
+    clearInterval(clockTimer);
+    clearTimeout(syncTimer);
+    var flush = u && u.kind === 'cloud' ? pushToCloud() : Promise.resolve();
+    flush.then(function () { return accounts.signOut(); }).then(function () {
+      game = null; live = null; view = 0;
+      loadUserData();
+      board.setPosition(START_FEN, false);
+      renderRatingChip();
+      renderPlayers();
+      setView('play');
+      showAuth();
+    });
+  }
+  // Cloud accounts: merge the server's copy with this browser's, then save both.
+  function syncFromCloud() {
+    var u = me();
+    return accounts.pull().then(function (remote) {
+      var now = me();
+      if (!remote || !now || now.id !== u.id) return;
+      var merged = ACC.mergeData({ profile: profile, games: savedGames }, remote.data, C.validProfile, 40);
+      profile = merged.profile; savedGames = merged.games;
+      accounts.save('profile', profile); accounts.save('games', savedGames);
+      renderRatingChip(); renderPlayers();
+      if (currentView === 'profile' || (!game && currentView === 'play')) renderPanel();
+      return pushToCloud();
+    }, accountTrouble);
+  }
+  function cloudGame(r) {
+    // Reviews are re-run when a game is opened; keep only the summary.
+    var c = Object.assign({}, r);
+    if (r.review) c.review = { complete: false, summary: r.review.summary || null, playedLike: r.review.playedLike || null };
+    return c;
+  }
+  function pushToCloud() {
+    var u = me();
+    if (!u || u.kind !== 'cloud') return Promise.resolve();
+    return accounts.push({ version: 1, profile: profile, games: savedGames.map(cloudGame) }).then(null, accountTrouble);
+  }
+  function accountTrouble(e) {
+    if (!me()) { showAuth('Your session ended. Sign in again to keep saving your games.'); return; }
+    if (e && e.code !== 'network') toast('Account sync failed: ' + e.message);
   }
 
   /* ============================== misc ============================== */
@@ -1577,7 +1803,7 @@
   function renderRatingChip() {
     var chip = $('ratingChip');
     chip.innerHTML = '';
-    chip.appendChild(h('span', { class: 'avatar', text: 'Y', style: 'background:#7DB34E' }));
+    chip.appendChild(h('span', { class: 'avatar', text: myInitial(), style: 'background:#7DB34E' }));
     chip.appendChild(document.createTextNode(String(profile.rating) + (profile.games < 10 ? '?' : '')));
     chip.onclick = function () { setView('profile'); };
     chip.style.cursor = 'pointer';
@@ -1608,8 +1834,17 @@
 
   /* ============================== start ============================= */
   applySettings();
-  renderRatingChip();
   board.setPosition(START_FEN, false);
+  renderRatingChip();
   renderPlayers();
-  if (!resumeCurrent()) setView('play');
+  setView('play');
+  accounts.restore().then(function (user) {
+    var link = accounts.linkInfo();
+    // Drop the tokens an email link put in the address bar.
+    if (link && self.history && self.history.replaceState) self.history.replaceState(null, '', self.location.pathname + self.location.search);
+    if (!user) { showAuth(link && link.error); return; }
+    enterAccount(false);
+    if (link && link.type === 'recovery') newPasswordDialog();
+    else if (link && link.type === 'signup') toast('Email confirmed. Welcome, ' + user.username + '!');
+  }, function () { showAuth(); });
 })();

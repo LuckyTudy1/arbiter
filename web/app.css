@@ -269,6 +269,47 @@ select{background:var(--surface-2);color:var(--text);border:1px solid var(--bord
 #learnLab .lab-status{background:var(--bg-2);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
 #learnLab .btn:disabled{opacity:.45;cursor:default}
 
+/* ---------- sign-in ---------- */
+body.locked{overflow:hidden}
+.panel-head>div:first-child{flex:1;min-width:0}
+.panel-head .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rating-card .label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.auth{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto;
+  background:radial-gradient(120% 80% at 50% 0%,rgba(125,179,78,.16),transparent 60%),rgba(12,13,16,.86);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fadein .2s}
+.auth-card{width:min(400px,100%);margin:auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px 24px 20px;
+  box-shadow:0 24px 70px rgba(0,0,0,.55);animation:rise .26s cubic-bezier(.2,.8,.2,1)}
+.auth-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.02em;margin-bottom:18px}
+.auth-brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#8CC45A,#4E8A2A);display:grid;place-items:center;box-shadow:0 2px 0 #3A6B1E}
+.auth-brand .logo svg{width:24px;height:24px}
+.auth h1{margin:0 0 4px;font-size:25px;font-weight:900;letter-spacing:-.01em}
+.auth-sub{margin:0 0 18px;color:var(--muted);font-size:14px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg-2);border-radius:10px;margin-bottom:16px}
+.auth-tabs button{border:0;background:none;border-radius:7px;padding:9px 6px;font-weight:700;font-size:14px;color:var(--muted)}
+.auth-tabs button.on{background:var(--surface-3);color:var(--text);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.auth-info{background:rgba(125,179,78,.14);border:1px solid rgba(125,179,78,.35);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;height:48px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);padding:0 14px;font:inherit;font-size:16px;
+  transition:border-color .15s,box-shadow .15s}
+.field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(125,179,78,.25)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);margin:2px 0 10px;line-height:1.4}
+.check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.auth-error{color:#F07A68;font-size:13px;min-height:18px;margin:0 0 10px}
+.auth-error:empty{margin:0;min-height:0}
+.auth .btn.primary{margin-top:4px}
+.auth .btn.primary:disabled{opacity:.7;cursor:default}
+.auth-or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px;margin:16px 0 12px;text-transform:uppercase;letter-spacing:.08em}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--border)}
+.auth-note{margin:12px 0 0;color:var(--faint);font-size:12px;text-align:center}
+.auth-link{display:block;margin:10px auto 0;background:none;border:0;padding:4px;color:var(--accent);font-weight:700;font-size:13px}
+.auth-link.right{margin:-4px 0 10px auto}
+.auth-link:hover{text-decoration:underline}
+.review-top.played-like{margin:-4px 0 14px}
+.review-top .pl-box{justify-self:center;font-size:20px;font-weight:800;padding:3px 12px;border-radius:8px;min-width:76px;
+  background:var(--surface-2);border:1px solid var(--border)}
+.review-top .pl-box.w{background:#E6E6E6;color:#222;border-color:#E6E6E6}
+
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
   :root{--board-size:min(calc(100vw - 40px - 30px),62vh)}

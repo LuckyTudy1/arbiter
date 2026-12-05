@@ -4,6 +4,19 @@
 
 ### Browser app
 
+- Accounts:
+  - A sign-in screen, with create account, sign in, and play as a guest.
+  - Each account keeps its own rating, games, bot choice and unfinished game;
+    your name replaces "You" on the board.
+  - Device accounts work with no setup. Cloud accounts (Supabase) work across
+    devices once the site has a project: see docs/ACCOUNTS.md and
+    supabase/schema.sql.
+  - The first account in a browser can take over the progress saved there
+    before accounts existed.
+  - Sign out from the Rating page or Settings.
+- Game review shows a "played like" rating for each side, calibrated with
+  bot-vs-bot games (tools/calibrate-played-like.js). The games list shows it
+  too.
 - Phones and tablets:
   - The page no longer scrolls down after each move. The move list scrolls
     on its own instead.

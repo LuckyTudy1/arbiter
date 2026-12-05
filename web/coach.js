@@ -92,9 +92,38 @@
       if (m.cls !== 'book') side.accuracies.push(m.accuracy);
     });
     return {
-      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies) },
-      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies) }
+      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies), moves: sides.w.accuracies.length },
+      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies), moves: sides.b.accuracies.length }
     };
+  }
+
+  /* ---------- "played like" ----------
+     The rating on Arbiter's scale that one side's play in a game resembles.
+     tools/calibrate-played-like.js made the bots play each other, reviewed the
+     games the way the app does, and recorded each bot's game accuracy; the
+     knots below map accuracy to rating through those results. One game is a
+     small sample, so short games are pulled toward the middle of the scale and
+     very short ones (fewer than PLAYED_LIKE.minMoves moves after the book)
+     get no estimate. */
+  var PLAYED_LIKE = {
+    knots: [[40, 100], [60, 400], [72, 700], [80, 1000], [86, 1300], [90, 1600], [93, 1900], [96, 2200], [98.5, 2500]],
+    center: 1200, shrink: 6, minMoves: 5, min: 100, max: 2800, step: 50
+  };
+  function playedLike(side) {
+    if (!side || side.accuracy === null || side.accuracy === undefined || !isFinite(side.accuracy)) return null;
+    var moves = side.moves;
+    if (moves === undefined && side.counts) {
+      moves = 0;
+      Object.keys(side.counts).forEach(function (k) { if (k !== 'book') moves += side.counts[k]; });
+    }
+    if (!(moves >= PLAYED_LIKE.minMoves)) return null;
+    var k = PLAYED_LIKE.knots, acc = Math.max(0, Math.min(100, side.accuracy)), i = 1;
+    while (i < k.length - 1 && acc > k[i][0]) i++;
+    var raw = k[i - 1][1] + (acc - k[i - 1][0]) * (k[i][1] - k[i - 1][1]) / (k[i][0] - k[i - 1][0]);
+    var weight = moves / (moves + PLAYED_LIKE.shrink);
+    var estimate = PLAYED_LIKE.center + (raw - PLAYED_LIKE.center) * weight;
+    estimate = Math.max(PLAYED_LIKE.min, Math.min(PLAYED_LIKE.max, estimate));
+    return Math.round(estimate / PLAYED_LIKE.step) * PLAYED_LIKE.step;
   }
 
   // A short, factual sentence about a reviewed move.
@@ -276,6 +305,7 @@
   var api = {
     winPercent: winPercent, moveAccuracy: moveAccuracy, gameAccuracy: gameAccuracy,
     CLASSES: CLASSES, CLASS_ORDER: CLASS_ORDER, classifyMove: classifyMove, summarize: summarize, describe: describe,
+    PLAYED_LIKE: PLAYED_LIKE, playedLike: playedLike,
     openingName: openingName, START_RATING: START_RATING, expected: expected, kFactor: kFactor, rate: rate,
     newProfile: newProfile, applyResult: applyResult, validProfile: validProfile,
     BOTS: BOTS, botById: botById, TIME_CONTROLS: TIME_CONTROLS, formatClock: formatClock, engineBudget: engineBudget,

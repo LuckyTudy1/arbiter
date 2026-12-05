@@ -284,6 +284,47 @@ select{background:var(--surface-2);color:var(--text);border:1px solid var(--bord
 #learnLab .lab-status{background:var(--bg-2);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
 #learnLab .btn:disabled{opacity:.45;cursor:default}
 
+/* ---------- sign-in ---------- */
+body.locked{overflow:hidden}
+.panel-head>div:first-child{flex:1;min-width:0}
+.panel-head .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rating-card .label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.auth{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow-y:auto;
+  background:radial-gradient(120% 80% at 50% 0%,rgba(125,179,78,.16),transparent 60%),rgba(12,13,16,.86);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fadein .2s}
+.auth-card{width:min(400px,100%);margin:auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px 24px 20px;
+  box-shadow:0 24px 70px rgba(0,0,0,.55);animation:rise .26s cubic-bezier(.2,.8,.2,1)}
+.auth-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.02em;margin-bottom:18px}
+.auth-brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#8CC45A,#4E8A2A);display:grid;place-items:center;box-shadow:0 2px 0 #3A6B1E}
+.auth-brand .logo svg{width:24px;height:24px}
+.auth h1{margin:0 0 4px;font-size:25px;font-weight:900;letter-spacing:-.01em}
+.auth-sub{margin:0 0 18px;color:var(--muted);font-size:14px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg-2);border-radius:10px;margin-bottom:16px}
+.auth-tabs button{border:0;background:none;border-radius:7px;padding:9px 6px;font-weight:700;font-size:14px;color:var(--muted)}
+.auth-tabs button.on{background:var(--surface-3);color:var(--text);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.auth-info{background:rgba(125,179,78,.14);border:1px solid rgba(125,179,78,.35);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;height:48px;border-radius:10px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);padding:0 14px;font:inherit;font-size:16px;
+  transition:border-color .15s,box-shadow .15s}
+.field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(125,179,78,.25)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);margin:2px 0 10px;line-height:1.4}
+.check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.auth-error{color:#F07A68;font-size:13px;min-height:18px;margin:0 0 10px}
+.auth-error:empty{margin:0;min-height:0}
+.auth .btn.primary{margin-top:4px}
+.auth .btn.primary:disabled{opacity:.7;cursor:default}
+.auth-or{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:12px;margin:16px 0 12px;text-transform:uppercase;letter-spacing:.08em}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--border)}
+.auth-note{margin:12px 0 0;color:var(--faint);font-size:12px;text-align:center}
+.auth-link{display:block;margin:10px auto 0;background:none;border:0;padding:4px;color:var(--accent);font-weight:700;font-size:13px}
+.auth-link.right{margin:-4px 0 10px auto}
+.auth-link:hover{text-decoration:underline}
+.review-top.played-like{margin:-4px 0 14px}
+.review-top .pl-box{justify-self:center;font-size:20px;font-weight:800;padding:3px 12px;border-radius:8px;min-width:76px;
+  background:var(--surface-2);border:1px solid var(--border)}
+.review-top .pl-box.w{background:#E6E6E6;color:#222;border-color:#E6E6E6}
+
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
   :root{--board-size:min(calc(100vw - 40px - 30px),62vh)}
@@ -2707,6 +2748,18 @@ ChessCore(undefined, { ttBits: 16 });
 </script>
 <script>
 // BEGIN GENERATED APP
+/* ---- web/config.js ---- */
+/* Site configuration. To turn on cloud accounts (sign in from any device),
+ * create a Supabase project, run supabase/schema.sql in its SQL editor, then
+ * paste the project URL and its public "anon" key here and run npm run build.
+ * The anon key is meant to be public: the database rules in schema.sql decide
+ * what each signed-in player may read and write. See docs/ACCOUNTS.md.
+ * With these left empty, accounts are kept in each browser (device accounts). */
+self.ArbiterConfig = {
+  supabaseUrl: '',
+  supabaseKey: ''
+};
+
 /* ---- web/pieces.js ---- */
 /* Arbiter's own chess piece set: flat, weighted silhouettes drawn for this
  * project on a 100x100 grid. Each piece is one outline path plus details. */
@@ -2871,9 +2924,38 @@ ChessCore(undefined, { ttBits: 16 });
       if (m.cls !== 'book') side.accuracies.push(m.accuracy);
     });
     return {
-      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies) },
-      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies) }
+      w: { counts: sides.w.counts, accuracy: gameAccuracy(sides.w.accuracies), moves: sides.w.accuracies.length },
+      b: { counts: sides.b.counts, accuracy: gameAccuracy(sides.b.accuracies), moves: sides.b.accuracies.length }
     };
+  }
+
+  /* ---------- "played like" ----------
+     The rating on Arbiter's scale that one side's play in a game resembles.
+     tools/calibrate-played-like.js made the bots play each other, reviewed the
+     games the way the app does, and recorded each bot's game accuracy; the
+     knots below map accuracy to rating through those results. One game is a
+     small sample, so short games are pulled toward the middle of the scale and
+     very short ones (fewer than PLAYED_LIKE.minMoves moves after the book)
+     get no estimate. */
+  var PLAYED_LIKE = {
+    knots: [[40, 100], [60, 400], [72, 700], [80, 1000], [86, 1300], [90, 1600], [93, 1900], [96, 2200], [98.5, 2500]],
+    center: 1200, shrink: 6, minMoves: 5, min: 100, max: 2800, step: 50
+  };
+  function playedLike(side) {
+    if (!side || side.accuracy === null || side.accuracy === undefined || !isFinite(side.accuracy)) return null;
+    var moves = side.moves;
+    if (moves === undefined && side.counts) {
+      moves = 0;
+      Object.keys(side.counts).forEach(function (k) { if (k !== 'book') moves += side.counts[k]; });
+    }
+    if (!(moves >= PLAYED_LIKE.minMoves)) return null;
+    var k = PLAYED_LIKE.knots, acc = Math.max(0, Math.min(100, side.accuracy)), i = 1;
+    while (i < k.length - 1 && acc > k[i][0]) i++;
+    var raw = k[i - 1][1] + (acc - k[i - 1][0]) * (k[i][1] - k[i - 1][1]) / (k[i][0] - k[i - 1][0]);
+    var weight = moves / (moves + PLAYED_LIKE.shrink);
+    var estimate = PLAYED_LIKE.center + (raw - PLAYED_LIKE.center) * weight;
+    estimate = Math.max(PLAYED_LIKE.min, Math.min(PLAYED_LIKE.max, estimate));
+    return Math.round(estimate / PLAYED_LIKE.step) * PLAYED_LIKE.step;
   }
 
   // A short, factual sentence about a reviewed move.
@@ -3055,6 +3137,7 @@ ChessCore(undefined, { ttBits: 16 });
   var api = {
     winPercent: winPercent, moveAccuracy: moveAccuracy, gameAccuracy: gameAccuracy,
     CLASSES: CLASSES, CLASS_ORDER: CLASS_ORDER, classifyMove: classifyMove, summarize: summarize, describe: describe,
+    PLAYED_LIKE: PLAYED_LIKE, playedLike: playedLike,
     openingName: openingName, START_RATING: START_RATING, expected: expected, kFactor: kFactor, rate: rate,
     newProfile: newProfile, applyResult: applyResult, validProfile: validProfile,
     BOTS: BOTS, botById: botById, TIME_CONTROLS: TIME_CONTROLS, formatClock: formatClock, engineBudget: engineBudget,
@@ -3062,6 +3145,409 @@ ChessCore(undefined, { ttBits: 16 });
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArbiterCoach = api;
+})(typeof self !== 'undefined' ? self : this);
+
+/* ---- web/accounts.js ---- */
+/* Arbiter accounts: sign-up, sign-in and storage kept per account.
+ *
+ * One interface, two back ends:
+ *   device  Accounts live in this browser's localStorage, with passwords
+ *           stored as salted PBKDF2-SHA-256 hashes. No server is needed, but
+ *           an account exists only in the browser that created it.
+ *   cloud   Supabase Auth plus a `profiles` table (supabase/schema.sql), used
+ *           when ArbiterConfig has a project URL and public key. The rating and
+ *           game list sync across devices; the browser keeps a local copy.
+ * A guest session keeps its data in memory only.
+ *
+ * No DOM access: the app supplies storage, fetch and Web Crypto, which lets
+ * the Node tests run this file with fakes. */
+(function (root) {
+  'use strict';
+
+  var USERNAME = /^[A-Za-z0-9_-]{3,20}$/;
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var MIN_PASSWORD = 6;
+  var ITERATIONS = 150000;
+  // Per-player data keys, and where they lived before accounts existed.
+  var LEGACY = { profile: 'arbiter.profile.v1', games: 'arbiter.games.v1', setup: 'arbiter.setup.v1', current: 'arbiter.current.v1' };
+  var ACCOUNTS_KEY = 'arbiter.accounts.v1', SESSION_KEY = 'arbiter.session.v1', PENDING_KEY = 'arbiter.pendingTakeover.v1';
+
+  function AccountError(message, code) {
+    var e = new Error(message);
+    e.code = code || 'error';
+    return e;
+  }
+
+  function validateUsername(name) {
+    if (!name) return 'Choose a username.';
+    if (!USERNAME.test(name)) return 'Usernames are 3–20 letters, numbers, - or _.';
+    return null;
+  }
+  function validatePassword(pw) {
+    if (!pw || pw.length < MIN_PASSWORD) return 'Passwords need at least ' + MIN_PASSWORD + ' characters.';
+    return null;
+  }
+  function validateEmail(email) {
+    if (!email || !EMAIL.test(email)) return 'Enter a valid email address.';
+    return null;
+  }
+
+  function toBase64(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'));
+  }
+  function randomId(cryptoApi, bytes) {
+    var a = new Uint8Array(bytes || 12);
+    cryptoApi.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function parseFragment(hash) {
+    var out = {};
+    String(hash).replace(/^#/, '').split('&').forEach(function (pair) {
+      if (!pair) return;
+      var i = pair.indexOf('='), key = i < 0 ? pair : pair.slice(0, i), value = i < 0 ? '' : pair.slice(i + 1);
+      try { out[decodeURIComponent(key)] = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { /* ignore malformed pairs */ }
+    });
+    return out;
+  }
+
+  function create(opts) {
+    var storage = opts.storage, cryptoApi = opts.crypto, fetchFn = opts.fetch, config = opts.config || {};
+    var now = opts.now || function () { return Date.now(); };
+    // Links in Supabase emails (confirm sign-up, reset password) return to the
+    // site with the session, or an error, in the URL fragment.
+    var linkParams = parseFragment(opts.urlHash || '');
+    var linkInfo = null;
+    var cloud = !!(config.supabaseUrl && config.supabaseKey);
+    var base = cloud ? String(config.supabaseUrl).replace(/\/+$/, '') : '';
+    var session = null;   // { kind: 'device'|'cloud'|'guest', id, username, email?, admin?, access?, refresh?, expires? }
+    var memory = {};      // guest data
+
+    function read(key, fallback) {
+      try { var v = storage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+    }
+    function write(key, value) {
+      try { if (value === null || value === undefined) storage.removeItem(key); else storage.setItem(key, JSON.stringify(value)); return true; }
+      catch (e) { return false; }
+    }
+
+    /* ---------- per-account data ---------- */
+    function userKey(name) { return 'arbiter.u.' + session.id + '.' + name; }
+    function load(name, fallback) {
+      if (!session) return fallback;
+      if (session.kind === 'guest') return Object.prototype.hasOwnProperty.call(memory, name) ? JSON.parse(memory[name]) : fallback;
+      return read(userKey(name), fallback);
+    }
+    function save(name, value) {
+      if (!session) return false;
+      if (session.kind === 'guest') { if (value === null || value === undefined) delete memory[name]; else memory[name] = JSON.stringify(value); return true; }
+      return write(userKey(name), value);
+    }
+
+    // Data saved before accounts existed, which the first account can keep.
+    function legacySummary() {
+      var profile = read(LEGACY.profile, null), games = read(LEGACY.games, null);
+      var count = Array.isArray(games) ? games.length : 0;
+      if (!(profile && profile.games > 0) && !count) return null;
+      return { rating: profile ? profile.rating : null, ratedGames: profile ? profile.games : 0, games: count };
+    }
+    function adoptLegacy() {
+      Object.keys(LEGACY).forEach(function (name) {
+        var value = read(LEGACY[name], null);
+        if (value !== null) save(name, value);
+        write(LEGACY[name], null);
+      });
+    }
+
+    function publicUser() {
+      if (!session) return null;
+      return { kind: session.kind, id: session.id, username: session.username, email: session.email || null, admin: !!session.admin };
+    }
+    function remember() {
+      if (session && session.kind !== 'guest') write(SESSION_KEY, session);
+      else write(SESSION_KEY, null);
+    }
+
+    /* ---------- device accounts ---------- */
+    function hashPassword(password, saltBytes, iterations) {
+      var enc = new TextEncoder();
+      return cryptoApi.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']).then(function (key) {
+        return cryptoApi.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: iterations }, key, 256);
+      }).then(function (bits) { return toBase64(new Uint8Array(bits)); });
+    }
+    function fromBase64(text) {
+      var s = typeof atob === 'function' ? atob(text) : Buffer.from(text, 'base64').toString('binary');
+      var out = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+      return out;
+    }
+    function deviceAccounts() {
+      var all = read(ACCOUNTS_KEY, null);
+      return all && all.version === 1 && all.users ? all : { version: 1, users: {} };
+    }
+    function cryptoReady() {
+      if (!cryptoApi || !cryptoApi.subtle || typeof TextEncoder === 'undefined')
+        return Promise.reject(AccountError('This browser cannot create secure accounts here. Open the site over https.', 'crypto'));
+      return Promise.resolve();
+    }
+    function deviceSignUp(form) {
+      var err = validateUsername(form.username) || validatePassword(form.password);
+      if (err) return Promise.reject(AccountError(err, 'invalid'));
+      return cryptoReady().then(function () {
+        var all = deviceAccounts(), lower = form.username.toLowerCase();
+        if (all.users[lower]) throw AccountError('That username is taken on this device.', 'taken');
+        var salt = new Uint8Array(16);
+        cryptoApi.getRandomValues(salt);
+        return hashPassword(form.password, salt, ITERATIONS).then(function (hash) {
+          var record = { id: 'd' + randomId(cryptoApi, 9), username: form.username, salt: toBase64(salt), hash: hash, iterations: ITERATIONS, created: now() };
+          all = deviceAccounts();
+          if (all.users[lower]) throw AccountError('That username is taken on this device.', 'taken');
+          all.users[lower] = record;
+          if (!write(ACCOUNTS_KEY, all)) throw AccountError('This browser would not save the account. Is storage full or blocked?', 'storage');
+          session = { kind: 'device', id: record.id, username: record.username };
+          if (form.keepExisting) adoptLegacy();
+          remember();
+          return publicUser();
+        });
+      });
+    }
+    function deviceSignIn(form) {
+      var name = String(form.login || '').trim();
+      if (!name || !form.password) return Promise.reject(AccountError('Enter your username and password.', 'invalid'));
+      return cryptoReady().then(function () {
+        var record = deviceAccounts().users[name.toLowerCase()];
+        if (!record) throw AccountError('No account with that username on this device.', 'unknown');
+        return hashPassword(form.password, fromBase64(record.salt), record.iterations || ITERATIONS).then(function (hash) {
+          if (hash !== record.hash) throw AccountError('Wrong password.', 'credentials');
+          session = { kind: 'device', id: record.id, username: record.username };
+          remember();
+          return publicUser();
+        });
+      });
+    }
+    function deviceUsernames() {
+      var users = deviceAccounts().users;
+      return Object.keys(users).map(function (k) { return users[k].username; });
+    }
+
+    /* ---------- cloud accounts (Supabase) ---------- */
+    function friendly(data, status) {
+      var raw = data && (data.error_description || data.msg || data.message || data.error) || '';
+      var text = String(raw);
+      if (/invalid login credentials/i.test(text)) return AccountError('Wrong email or password.', 'credentials');
+      if (/already registered|already exists/i.test(text)) return AccountError('An account with that email already exists. Try signing in.', 'taken');
+      if (/email not confirmed/i.test(text)) return AccountError('Confirm your email first: open the link we sent you, then sign in.', 'confirm');
+      if (/rate limit|too many/i.test(text) || status === 429) return AccountError('Too many attempts. Wait a minute and try again.', 'rate');
+      if (/username/i.test(text) && /taken|duplicate|unique/i.test(text)) return AccountError('That username is taken.', 'taken');
+      if (/database error saving new user/i.test(text)) return AccountError('That username is taken.', 'taken');
+      if (/password/i.test(text)) return AccountError(text, 'invalid');
+      return AccountError(text || ('The account server answered ' + status + '.'), 'server');
+    }
+    function request(path, init) {
+      init = init || {};
+      // A signed-in request carries the player's token. Anonymous requests send
+      // the project key, and also as a bearer token when it is a legacy JWT
+      // "anon" key; newer "publishable" keys go in the apikey header only.
+      var headers = { apikey: config.supabaseKey, 'Content-Type': 'application/json' };
+      if (init.token) headers.Authorization = 'Bearer ' + init.token;
+      else if (/^eyJ/.test(config.supabaseKey)) headers.Authorization = 'Bearer ' + config.supabaseKey;
+      Object.keys(init.headers || {}).forEach(function (k) { headers[k] = init.headers[k]; });
+      return Promise.resolve().then(function () {
+        return fetchFn(base + path, { method: init.method || 'GET', headers: headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+      }).then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (e) { data = { message: text }; }
+          if (!res.ok) throw friendly(data, res.status);
+          return data;
+        });
+      }, function () { throw AccountError('Could not reach the account server. Check your connection.', 'network'); });
+    }
+    function takeSession(tokens) {
+      var user = tokens.user || {}, meta = user.user_metadata || {};
+      session = {
+        kind: 'cloud', id: user.id, email: user.email || null, username: meta.username || (user.email || 'player').split('@')[0],
+        access: tokens.access_token, refresh: tokens.refresh_token,
+        expires: tokens.expires_at ? tokens.expires_at * 1000 : now() + (tokens.expires_in || 3600) * 1000, admin: false
+      };
+      remember();
+    }
+    function token() {
+      if (!session || session.kind !== 'cloud') return Promise.reject(AccountError('Not signed in to a cloud account.', 'signed-out'));
+      if (session.expires - now() > 60000) return Promise.resolve(session.access);
+      return request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh } }).then(function (tokens) {
+        var keep = { username: session.username, admin: session.admin };
+        takeSession(tokens);
+        session.username = keep.username || session.username; session.admin = keep.admin;
+        remember();
+        return session.access;
+      }, function (e) {
+        if (e.code !== 'network') { session = null; remember(); }
+        throw e;
+      });
+    }
+    function cloudSignUp(form) {
+      var err = validateUsername(form.username) || validateEmail(form.email) || validatePassword(form.password);
+      if (err) return Promise.reject(AccountError(err, 'invalid'));
+      return request('/rest/v1/rpc/username_available', { method: 'POST', body: { name: form.username } }).then(function (free) {
+        if (free === false) throw AccountError('That username is taken.', 'taken');
+        return request('/auth/v1/signup', { method: 'POST', body: { email: form.email, password: form.password, data: { username: form.username } } });
+      }).then(function (res) {
+        if (!res || !res.access_token) {
+          // Finish the takeover when the player comes back from the email link.
+          if (form.keepExisting) write(PENDING_KEY, { email: form.email.toLowerCase() });
+          return { confirm: true, email: form.email };
+        }
+        takeSession(res);
+        session.username = form.username;
+        if (form.keepExisting) adoptLegacy();
+        remember();
+        return publicUser();
+      });
+    }
+    function cloudSignIn(form) {
+      var email = String(form.login || '').trim();
+      if (validateEmail(email) || !form.password) return Promise.reject(AccountError('Enter your email and password.', 'invalid'));
+      return request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: form.password } }).then(function (tokens) {
+        takeSession(tokens);
+        return publicUser();
+      });
+    }
+    // The account's stored data: { username, admin, data: { profile, games }, updated }.
+    function pull() {
+      if (!session || session.kind !== 'cloud') return Promise.resolve(null);
+      var id = session.id;
+      return token().then(function (t) {
+        return request('/rest/v1/profiles?select=username,data,is_admin,updated_at&id=eq.' + encodeURIComponent(id), { token: t });
+      }).then(function (rows) {
+        var row = Array.isArray(rows) ? rows[0] : null;
+        if (!row || !session || session.id !== id) return null;
+        session.username = row.username || session.username;
+        session.admin = !!row.is_admin;
+        remember();
+        return { username: row.username, admin: !!row.is_admin, data: row.data || {}, updated: row.updated_at || null };
+      });
+    }
+    function push(data) {
+      if (!session || session.kind !== 'cloud') return Promise.resolve(false);
+      var id = session.id;
+      return token().then(function (t) {
+        return request('/rest/v1/profiles?id=eq.' + encodeURIComponent(id), { method: 'PATCH', token: t, headers: { Prefer: 'return=minimal' },
+          body: { data: data, updated_at: new Date(now()).toISOString() } });
+      }).then(function () { return true; });
+    }
+    // A session handed over in an email link: look up its user, then keep it.
+    function linkSession() {
+      if (linkParams.error || linkParams.error_description) {
+        linkInfo = { error: /expired|invalid/i.test(linkParams.error_code + ' ' + linkParams.error_description)
+          ? 'That link has expired or was already used. Sign in, or ask for a new one.' : String(linkParams.error_description || linkParams.error) };
+        return Promise.resolve(null);
+      }
+      if (!linkParams.access_token || !linkParams.refresh_token) return Promise.resolve(null);
+      var type = linkParams.type || 'link';
+      return request('/auth/v1/user', { token: linkParams.access_token }).then(function (user) {
+        takeSession({ access_token: linkParams.access_token, refresh_token: linkParams.refresh_token, expires_at: +linkParams.expires_at || 0,
+          expires_in: +linkParams.expires_in || 3600, user: user });
+        linkInfo = { type: type };
+        var pending = read(PENDING_KEY, null);
+        if (pending && session.email && pending.email === session.email.toLowerCase()) { adoptLegacy(); write(PENDING_KEY, null); }
+        return publicUser();
+      }, function () {
+        linkInfo = { error: 'That link has expired or was already used. Sign in, or ask for a new one.' };
+        return null;
+      });
+    }
+    function requestPasswordReset(email) {
+      email = String(email || '').trim();
+      if (validateEmail(email)) return Promise.reject(AccountError('Enter the email address you signed up with.', 'invalid'));
+      return request('/auth/v1/recover', { method: 'POST', body: { email: email } }).then(function () { return true; });
+    }
+    function updatePassword(password) {
+      var err = validatePassword(password);
+      if (err) return Promise.reject(AccountError(err, 'invalid'));
+      return token().then(function (t) {
+        return request('/auth/v1/user', { method: 'PUT', token: t, body: { password: password } });
+      }).then(function () { return true; });
+    }
+    function cloudSignOut() {
+      var t = session && session.kind === 'cloud' ? session.access : null;
+      session = null; remember();
+      if (!t) return Promise.resolve();
+      return request('/auth/v1/logout', { method: 'POST', token: t }).catch(function () {});
+    }
+
+    // Resume the session saved in this browser, if any.
+    function restoreSaved() {
+      var saved = read(SESSION_KEY, null);
+      if (!saved || !saved.id || (saved.kind !== 'device' && saved.kind !== 'cloud') || (saved.kind === 'cloud') !== cloud) { write(SESSION_KEY, null); return Promise.resolve(null); }
+      if (saved.kind === 'device') {
+        var exists = Object.keys(deviceAccounts().users).some(function (k) { return deviceAccounts().users[k].id === saved.id; });
+        if (!exists) { write(SESSION_KEY, null); return Promise.resolve(null); }
+        session = { kind: 'device', id: saved.id, username: saved.username };
+        return Promise.resolve(publicUser());
+      }
+      session = saved;
+      return token().then(publicUser, function (e) {
+        // Offline: keep using the local copy until the server is reachable.
+        if (e.code === 'network' && session) return publicUser();
+        session = null; remember();
+        return null;
+      });
+    }
+
+    /* ---------- public interface ---------- */
+    return {
+      mode: cloud ? 'cloud' : 'device',
+      user: publicUser,
+      // Resume a session from an email link or from this browser, if any.
+      restore: function () {
+        if (cloud && (linkParams.access_token || linkParams.error || linkParams.error_description)) {
+          return linkSession().then(function (user) { return user || restoreSaved(); });
+        }
+        return restoreSaved();
+      },
+      // What an email link did on this page load: { type } or { error }, else null.
+      linkInfo: function () { return linkInfo; },
+      requestPasswordReset: function (email) { return cloud ? requestPasswordReset(email) : Promise.reject(AccountError('Only cloud accounts can reset a password by email.', 'unsupported')); },
+      updatePassword: function (password) { return cloud ? updatePassword(password) : Promise.reject(AccountError('Only cloud accounts can change a password here.', 'unsupported')); },
+      signUp: function (form) { return cloud ? cloudSignUp(form) : deviceSignUp(form); },
+      signIn: function (form) { return cloud ? cloudSignIn(form) : deviceSignIn(form); },
+      signInGuest: function () { session = { kind: 'guest', id: 'guest', username: 'Guest' }; memory = {}; remember(); return publicUser(); },
+      signOut: function () {
+        if (session && session.kind === 'cloud') return cloudSignOut();
+        session = null; memory = {}; remember();
+        return Promise.resolve();
+      },
+      load: load,
+      save: save,
+      legacySummary: legacySummary,
+      deviceUsernames: deviceUsernames,
+      pull: pull,
+      push: push
+    };
+  }
+
+  // Combine this browser's copy of an account with the server's copy.
+  // The profile with more rated games wins (ties keep the local one); games
+  // are merged by id, newest first, preferring the local record, which may
+  // hold a full review.
+  function mergeData(local, remote, validProfile, limit) {
+    var out = { profile: local.profile, games: (local.games || []).slice() };
+    if (remote && remote.profile && validProfile(remote.profile) && (!validProfile(local.profile) || remote.profile.games > local.profile.games)) out.profile = remote.profile;
+    var seen = {};
+    out.games.forEach(function (g) { seen[g.id] = true; });
+    ((remote && remote.games) || []).forEach(function (g) { if (g && g.id && !seen[g.id] && Array.isArray(g.moves)) { seen[g.id] = true; out.games.push(g); } });
+    out.games.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+    out.games = out.games.slice(0, limit || 40);
+    return out;
+  }
+
+  var api = { create: create, mergeData: mergeData, validateUsername: validateUsername, validatePassword: validatePassword,
+    validateEmail: validateEmail, LEGACY: LEGACY, MIN_PASSWORD: MIN_PASSWORD };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ArbiterAccounts = api;
 })(typeof self !== 'undefined' ? self : this);
 
 /* ---- web/engine-client.js ---- */
@@ -3254,7 +3740,7 @@ ChessCore(undefined, { ttBits: 16 });
  * Web Workers through ArbiterEngineClient; this file never blocks on search. */
 (function () {
   'use strict';
-  var API = self.ChessAPI, C = self.ArbiterCoach, PIECES = self.ArbiterPieces, EC = self.ArbiterEngineClient;
+  var API = self.ChessAPI, C = self.ArbiterCoach, PIECES = self.ArbiterPieces, EC = self.ArbiterEngineClient, ACC = self.ArbiterAccounts;
   var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   var MATE = API.MATE;
@@ -3278,6 +3764,29 @@ ChessCore(undefined, { ttBits: 16 });
   }
   function load(key, fallback) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+
+  /* ============================ accounts ============================ */
+  // Rating, games, bot choice and the game in progress are kept per account
+  // (web/accounts.js); settings and the engine lab stay per browser.
+  function safeStorage() {
+    try { var s = self.localStorage; s.getItem('arbiter.probe'); return s; } catch (e) {
+      var mem = {};
+      return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; } };
+    }
+  }
+  var accounts = ACC.create({ storage: safeStorage(), crypto: self.crypto, fetch: self.fetch ? self.fetch.bind(self) : null,
+    config: self.ArbiterConfig || {}, urlHash: self.location ? self.location.hash : '' });
+  function me() { return accounts.user(); }
+  function myName() { var u = me(); return u ? u.username : 'You'; }
+  function myInitial() { return myName().charAt(0).toUpperCase(); }
+  var syncTimer = null;
+  function userSave(name, value) {
+    var ok = accounts.save(name, value);
+    var u = me();
+    if ((name === 'profile' || name === 'games') && u && u.kind === 'cloud') { clearTimeout(syncTimer); syncTimer = setTimeout(pushToCloud, 1500); }
+    return ok;
+  }
   var toastTimer = null;
   function toast(text) {
     var t = $('toast'); t.textContent = text; t.classList.add('on');
@@ -3702,16 +4211,20 @@ ChessCore(undefined, { ttBits: 16 });
 
   /* ============================== state ============================== */
   var board = new Board($('board'));
-  var profile = load('arbiter.profile.v1', null);
-  if (!C.validProfile(profile)) profile = C.newProfile();
-  var savedGames = load('arbiter.games.v1', []);
-  if (!Array.isArray(savedGames)) savedGames = [];
-  var setup = Object.assign({ bot: null, color: 'w', tc: 'none', mode: 'rated' }, load('arbiter.setup.v1', {}));
-  if (!C.botById(setup.bot)) {
-    var closest = C.BOTS[0];
-    C.BOTS.forEach(function (b) { if (Math.abs(b.rating - profile.rating) < Math.abs(closest.rating - profile.rating)) closest = b; });
-    setup.bot = closest.id;
+  var profile = null, savedGames = [], setup = null;
+  function loadUserData() {
+    profile = accounts.load('profile', null);
+    if (!C.validProfile(profile)) profile = C.newProfile();
+    savedGames = accounts.load('games', []);
+    if (!Array.isArray(savedGames)) savedGames = [];
+    setup = Object.assign({ bot: null, color: 'w', tc: 'none', mode: 'rated' }, accounts.load('setup', {}));
+    if (!C.botById(setup.bot)) {
+      var closest = C.BOTS[0];
+      C.BOTS.forEach(function (b) { if (Math.abs(b.rating - profile.rating) < Math.abs(closest.rating - profile.rating)) closest = b; });
+      setup.bot = closest.id;
+    }
   }
+  loadUserData();
   var game = null;      // the game on the board
   var live = null;      // Position with full history for the game's latest ply
   var view = 0;         // ply shown on the board
@@ -3743,11 +4256,11 @@ ChessCore(undefined, { ttBits: 16 });
     var g = game, bot = botOf(g);
     if (!g) {
       var preview = C.botById(setup.bot);
-      if (color === board.orientation) return { name: 'You', rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: 'Y' };
+      if (color === board.orientation) return { name: myName(), rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: myInitial() };
       return { name: preview.name, rating: preview.rating, color: preview.color, initial: preview.name[0] };
     }
     if (g && (g.mode === 'rated' || g.mode === 'training') && bot) {
-      if (color === g.human) return { name: 'You', rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: 'Y' };
+      if (color === g.human) return { name: myName(), rating: profile.rating + (profile.games < 10 ? '?' : ''), color: '#7DB34E', initial: myInitial() };
       return { name: bot.name, rating: bot.rating, color: bot.color, initial: bot.name[0] };
     }
     var tagName = g && (color === 'w' ? g.white : g.black);
@@ -3987,7 +4500,7 @@ ChessCore(undefined, { ttBits: 16 });
       var outcome = C.applyResult(profile, bot, score, Date.now());
       profile = outcome.profile;
       game.ratingDelta = outcome.delta; game.ratingAfter = profile.rating;
-      save('arbiter.profile.v1', profile);
+      userSave('profile', profile);
       renderRatingChip();
       renderPlayers();
     }
@@ -3995,7 +4508,7 @@ ChessCore(undefined, { ttBits: 16 });
     updateInteractivity();
     renderMoveList();
     if (!aborted && game.moves.length) storeGame(game);
-    save('arbiter.current.v1', null);
+    userSave('current', null);
     if (game.mode === 'rated' || game.mode === 'training') setTimeout(function () { showResultModal(); }, 350);
     else renderPanel();
   }
@@ -4234,16 +4747,16 @@ ChessCore(undefined, { ttBits: 16 });
     savedGames = savedGames.filter(function (s) { return s.id !== g.id; });
     savedGames.unshift(compactGame(g));
     savedGames = savedGames.slice(0, 40);
-    while (!save('arbiter.games.v1', savedGames) && savedGames.length > 1) savedGames.pop();
+    while (!userSave('games', savedGames) && savedGames.length > 1) savedGames.pop();
   }
   function persistCurrent() {
     if (!game || game.result || (game.mode !== 'rated' && game.mode !== 'training')) return;
     var record = compactGame(game);
     record.clock = game.clock; record.coach = game.coach;
-    save('arbiter.current.v1', record);
+    userSave('current', record);
   }
   function resumeCurrent() {
-    var r = load('arbiter.current.v1', null);
+    var r = accounts.load('current', null);
     if (!r || !Array.isArray(r.moves) || !C.botById(r.bot)) return false;
     try {
       var restored = expandGame(r);
@@ -4258,7 +4771,7 @@ ChessCore(undefined, { ttBits: 16 });
       toast('Game resumed');
       afterTurnChange();
       return true;
-    } catch (e) { save('arbiter.current.v1', null); return false; }
+    } catch (e) { userSave('current', null); return false; }
   }
 
   /* ============================== review ============================ */
@@ -4309,6 +4822,7 @@ ChessCore(undefined, { ttBits: 16 });
       moves.push({ cls: verdict.cls, accuracy: verdict.accuracy, best: verdict.best, bestSan: verdict.bestSan, san: verdict.san, color: verdict.color, before: verdict.before, after: verdict.after });
     }
     g.review.summary = C.summarize(moves);
+    g.review.playedLike = { w: C.playedLike(g.review.summary.w), b: C.playedLike(g.review.summary.b) };
     if (g.result || g.mode === 'imported') storeGame(g);
     renderPanel();
     showPly(Math.min(view, g.moves.length), false);
@@ -4358,7 +4872,7 @@ ChessCore(undefined, { ttBits: 16 });
     body.appendChild(h('div', { class: 'bot-hero' }, [av, h('div', {}, [h('div', { class: 'who' }, [bot.name, h('span', { text: bot.rating })]), h('div', { class: 'bio', text: bot.bio })])]));
     var grid = h('div', { class: 'bot-grid' });
     C.BOTS.forEach(function (b) {
-      grid.appendChild(h('button', { class: b.id === setup.bot ? 'on' : '', 'aria-label': b.name + ' ' + b.rating, onclick: function () { setup.bot = b.id; save('arbiter.setup.v1', setup); renderPanel(); } },
+      grid.appendChild(h('button', { class: b.id === setup.bot ? 'on' : '', 'aria-label': b.name + ' ' + b.rating, onclick: function () { setup.bot = b.id; userSave('setup', setup); renderPanel(); } },
         [h('div', { class: 'avatar', text: b.name[0], style: 'background:' + b.color }), h('small', { text: b.rating })]));
     });
     body.appendChild(grid);
@@ -4368,19 +4882,19 @@ ChessCore(undefined, { ttBits: 16 });
       var icon = h('i', { class: 'kpiece' });
       icon.style.backgroundImage = c[0] === 'r' ? 'linear-gradient(90deg,#fff 50%,#333 50%)' : PIECES.dataUri(c[0], 'k');
       if (c[0] === 'r') { icon.style.borderRadius = '50%'; icon.style.backgroundSize = '100%'; }
-      seg.appendChild(h('button', { class: setup.color === c[0] ? 'on' : '', onclick: function () { setup.color = c[0]; save('arbiter.setup.v1', setup); renderPanel(); } }, [icon, c[1]]));
+      seg.appendChild(h('button', { class: setup.color === c[0] ? 'on' : '', onclick: function () { setup.color = c[0]; userSave('setup', setup); renderPanel(); } }, [icon, c[1]]));
     });
     body.appendChild(seg);
     body.appendChild(h('div', { class: 'section-label', text: 'Time control' }));
     var chips = h('div', { class: 'chips' });
     C.TIME_CONTROLS.forEach(function (t) {
-      chips.appendChild(h('button', { class: setup.tc === t.id ? 'on' : '', onclick: function () { setup.tc = t.id; save('arbiter.setup.v1', setup); renderPanel(); } }, [t.label]));
+      chips.appendChild(h('button', { class: setup.tc === t.id ? 'on' : '', onclick: function () { setup.tc = t.id; userSave('setup', setup); renderPanel(); } }, [t.label]));
     });
     body.appendChild(chips);
     body.appendChild(h('div', { class: 'section-label', text: 'Mode' }));
     var modes = h('div', { class: 'seg' });
     [['rated', 'Rated'], ['training', 'Training']].forEach(function (m) {
-      modes.appendChild(h('button', { class: setup.mode === m[0] ? 'on' : '', onclick: function () { setup.mode = m[0]; save('arbiter.setup.v1', setup); renderPanel(); } }, [m[1]]));
+      modes.appendChild(h('button', { class: setup.mode === m[0] ? 'on' : '', onclick: function () { setup.mode = m[0]; userSave('setup', setup); renderPanel(); } }, [m[1]]));
     });
     body.appendChild(modes);
     body.appendChild(h('div', { class: 'mode-note', text: setup.mode === 'rated'
@@ -4540,6 +5054,10 @@ ChessCore(undefined, { ttBits: 16 });
         h('div', { class: 'acc' + (color === 'w' ? ' w' : ''), text: s[color].accuracy === null ? '–' : s[color].accuracy.toFixed(1) })]);
     }
     body.appendChild(h('div', { class: 'review-top' }, [side('w'), h('div', { class: 'lbl', text: 'Accuracy' }), side('b')]));
+    var pl = playedLikeOf(g);
+    function plBox(color) { return h('div', { class: 'pl-box' + (color === 'w' ? ' w' : ''), text: pl[color] === null ? '–' : String(pl[color]) }); }
+    body.appendChild(h('div', { class: 'review-top played-like', title: 'The rating on Arbiter’s scale that this play resembles, from the accuracy of the moves after the opening book' },
+      [plBox('w'), h('div', { class: 'lbl', text: 'Played like' }), plBox('b')]));
     body.appendChild(evalGraph(g));
     var table = h('table', { class: 'counts' });
     C.CLASS_ORDER.forEach(function (cls) {
@@ -4560,6 +5078,13 @@ ChessCore(undefined, { ttBits: 16 });
     if (keys.children.length) { body.appendChild(h('div', { class: 'section-label', text: 'Key moments' })); body.appendChild(keys); }
     panel.appendChild(body);
     panel.appendChild(h('div', { class: 'panel-foot dock' }, [h('button', { class: 'btn primary block', onclick: function () { openMoment(view || 1); } }, ['Step through the moves'])]));
+  }
+  // Older saved reviews have no stored estimate; work it out from the summary.
+  function playedLikeOf(g) {
+    var r = g.review || {};
+    if (r.playedLike) return r.playedLike;
+    var s = r.summary;
+    return { w: s ? C.playedLike(s.w) : null, b: s ? C.playedLike(s.b) : null };
   }
   function moveNumberLabel(g, i) {
     var startBlack = sideOf(g.startFen) === 'b', number = +g.startFen.split(' ')[5] || 1;
@@ -4633,12 +5158,17 @@ ChessCore(undefined, { ttBits: 16 });
   }
 
   function renderProfile(panel) {
-    panel.appendChild(head('Your rating', 'Arbiter scale · rated games vs bots'));
+    var u = me(), accountLine = !u ? '' : u.kind === 'guest' ? 'Guest · your rating and games are not saved' :
+      u.kind === 'cloud' ? 'Signed in' + (u.email ? ' · ' + u.email : '') : 'Account saved in this browser';
+    var top = head(myName(), accountLine);
+    if (u) top.appendChild(h('button', { class: 'btn small', onclick: u.kind === 'guest' ? signOut : function () { confirmDialog('Sign out of ' + u.username + '?', 'Sign out', signOut); } },
+      [u.kind === 'guest' ? 'Sign in' : 'Sign out']));
+    panel.appendChild(top);
     var body = h('div', { class: 'panel-body' });
     var p = profile;
     body.appendChild(h('div', { class: 'rating-card' }, [
-      h('div', { class: 'avatar', text: 'Y', style: 'width:64px;height:64px;font-size:28px;background:#7DB34E' }),
-      h('div', {}, [h('div', { class: 'num', text: String(p.rating) }),
+      h('div', { class: 'avatar', text: myInitial(), style: 'width:64px;height:64px;font-size:28px;background:#7DB34E' }),
+      h('div', {}, [h('div', { class: 'label', text: 'Rating' }), h('div', { class: 'num', text: String(p.rating) }),
         p.games < 10 ? h('div', { class: 'prov', text: 'Provisional · ' + (10 - p.games) + ' more rated game' + (10 - p.games === 1 ? '' : 's') }) : null,
         h('div', { class: 'meta', text: 'Peak ' + p.peak + ' · ' + p.games + ' rated game' + (p.games === 1 ? '' : 's') })])
     ]));
@@ -4652,7 +5182,7 @@ ChessCore(undefined, { ttBits: 16 });
     body.appendChild(gamesList(20));
     body.appendChild(h('div', { class: 'mode-note', text: 'Ratings start at ' + C.START_RATING + '. Each bot has a fixed rating on Arbiter’s scale; wins against stronger bots gain more. These numbers are not FIDE or chess-site ratings.' }));
     body.appendChild(h('button', { class: 'btn ghost small', style: 'margin-top:12px', onclick: function () {
-      confirmDialog('Reset your rating and game history?', 'Reset', function () { profile = C.newProfile(); save('arbiter.profile.v1', profile); savedGames = []; save('arbiter.games.v1', savedGames); renderRatingChip(); renderPanel(); });
+      confirmDialog('Reset your rating and game history?', 'Reset', function () { profile = C.newProfile(); userSave('profile', profile); savedGames = []; userSave('games', savedGames); renderRatingChip(); renderPanel(); });
     } }, ['Reset rating']));
     panel.appendChild(body);
   }
@@ -4693,7 +5223,11 @@ ChessCore(undefined, { ttBits: 16 });
       } else { label = r.result === '1-0' ? '1' : r.result === '0-1' ? '0' : '½'; }
       var title = bot ? 'vs ' + bot.name + ' (' + bot.rating + ')' : (r.white || 'White') + ' – ' + (r.black || 'Black');
       var meta = [r.mode === 'rated' ? 'Rated' : r.mode === 'training' ? 'Training' : r.mode === 'imported' ? 'Imported' : 'Analysis', Math.ceil(r.moves.length / 2) + ' moves'];
-      if (r.review && r.review.summary && (r.mode === 'rated' || r.mode === 'training')) { var acc = r.review.summary[r.human].accuracy; if (acc !== null) meta.push(acc.toFixed(0) + '% acc'); }
+      if (r.review && r.review.summary && (r.mode === 'rated' || r.mode === 'training')) {
+        var acc = r.review.summary[r.human].accuracy, like = playedLikeOf(r)[r.human];
+        if (acc !== null) meta.push(acc.toFixed(0) + '% acc');
+        if (like !== null) meta.push('played like ' + like);
+      }
       var right = h('div', { class: 'd' }, [timeAgo(r.date)]);
       if (r.ratingDelta !== null && r.ratingDelta !== undefined) right.insertBefore(h('div', { class: 'delta ' + (r.ratingDelta >= 0 ? 'up' : 'down'), text: (r.ratingDelta >= 0 ? '+' : '') + r.ratingDelta }), right.firstChild);
       wrap.appendChild(h('button', { onclick: function () { openSaved(r); } }, [h('span', { class: 'res ' + outcome, text: label }),
@@ -4730,7 +5264,7 @@ ChessCore(undefined, { ttBits: 16 });
     var bot = botOf(g), human = g.human;
     var won = g.result === (human === 'w' ? '1-0' : '0-1'), lost = g.result === (human === 'w' ? '0-1' : '1-0');
     var title = g.reason === 'aborted' ? 'Game aborted' : won ? 'You won!' : lost ? bot.name + ' won' : 'Draw';
-    var you = h('div', { class: 'avatar', text: 'Y', style: 'background:#7DB34E' });
+    var you = h('div', { class: 'avatar', text: myInitial(), style: 'background:#7DB34E' });
     var them = h('div', { class: 'avatar', text: bot.name[0], style: 'background:' + bot.color });
     var score = g.result === '1/2-1/2' ? '½ – ½' : won ? '1 – 0' : '0 – 1';
     var delta = null;
@@ -4816,7 +5350,185 @@ ChessCore(undefined, { ttBits: 16 });
         toggle('Always promote to queen', 'autoQueen'),
         choice('Piece animation', 'anim', [['off', 'Off'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']]),
         choice('Review depth', 'depth', [['quick', 'Quick'], ['standard', 'Standard'], ['deep', 'Deep']]),
+        me() ? h('div', { class: 'setting' }, [h('span', { text: me().kind === 'guest' ? 'Playing as a guest' : 'Signed in as ' + me().username }),
+          h('button', { class: 'btn small', onclick: function () { m.remove(); signOut(); } }, [me().kind === 'guest' ? 'Sign in' : 'Sign out'])]) : null,
         h('div', { class: 'row', style: 'margin-top:14px' }, [h('button', { class: 'btn block', onclick: function () { m.remove(); } }, ['Done'])])])]));
+  }
+
+  /* ======================= sign-in and accounts ===================== */
+  var LOGO = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2.5l2.2 4.4 4.8.7-3.5 3.4.8 4.8L12 13.5l-4.3 2.3.8-4.8L5 7.6l4.8-.7z"/><rect x="6" y="17.5" width="12" height="4" rx="1.2"/></svg>';
+  function showAuth(notice) {
+    var old = $('authScreen');
+    if (old) old.remove();
+    document.body.classList.add('locked');
+    var cloud = accounts.mode === 'cloud';
+    var mode = !cloud && !accounts.deviceUsernames().length ? 'signup' : 'signin';
+    function resetForm() {
+      card.innerHTML = '';
+      card.appendChild(h('div', { class: 'auth-brand' }, [h('span', { class: 'logo', html: LOGO }), h('span', { text: 'Arbiter' })]));
+      card.appendChild(h('h1', { id: 'authTitle', text: 'Reset your password' }));
+      card.appendChild(h('p', { class: 'auth-sub', text: 'Enter the email you signed up with and we will send you a link to choose a new password.' }));
+      var form = h('form', { class: 'auth-form', novalidate: true });
+      var email = field('Email', { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' });
+      var err = h('div', { class: 'auth-error', role: 'alert' });
+      var submit = h('button', { class: 'btn primary block', type: 'submit' }, ['Send reset link']);
+      form.appendChild(email.wrap); form.appendChild(err); form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submit.disabled) return;
+        err.textContent = ''; submit.disabled = true; submit.textContent = 'Sending…';
+        accounts.requestPasswordReset(email.input.value).then(function () {
+          mode = 'signin';
+          render('If ' + email.input.value.trim() + ' has an account, a reset link is on its way. Open it on this device.');
+        }, function (failure) { err.textContent = failure.message; submit.disabled = false; submit.textContent = 'Send reset link'; });
+      });
+      card.appendChild(form);
+      card.appendChild(h('button', { class: 'auth-link', type: 'button', onclick: function () { render(); } }, ['Back to sign in']));
+      setTimeout(function () { email.input.focus({ preventScroll: true }); }, 30);
+    }
+    var card = h('div', { class: 'auth-card' });
+    var screen = h('div', { class: 'auth', id: 'authScreen', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'authTitle' }, [card]);
+    function field(label, attrs) {
+      var input = h('input', attrs);
+      return { input: input, wrap: h('label', { class: 'field' }, [h('span', { text: label }), input]) };
+    }
+    function render(message) {
+      card.innerHTML = '';
+      card.appendChild(h('div', { class: 'auth-brand' }, [h('span', { class: 'logo', html: LOGO }), h('span', { text: 'Arbiter' })]));
+      card.appendChild(h('h1', { id: 'authTitle', text: mode === 'signin' ? 'Welcome back' : 'Create your account' }));
+      card.appendChild(h('p', { class: 'auth-sub', text: mode === 'signin' ? 'Sign in to pick up your rating, games and progress.' : 'Your rating, games and progress are kept in your account.' }));
+      var tabs = h('div', { class: 'auth-tabs', role: 'tablist' });
+      [['signin', 'Sign in'], ['signup', 'Create account']].forEach(function (t) {
+        tabs.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(mode === t[0]), class: mode === t[0] ? 'on' : '', onclick: function () { mode = t[0]; render(); } }, [t[1]]));
+      });
+      card.appendChild(tabs);
+      if (message) card.appendChild(h('div', { class: 'auth-info', role: 'status', text: message }));
+      var form = h('form', { class: 'auth-form', novalidate: true }), user, email = null, pass, keep = null;
+      if (mode === 'signup') {
+        user = field('Username', { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 20 });
+        form.appendChild(user.wrap);
+        if (cloud) { email = field('Email', { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' }); form.appendChild(email.wrap); }
+        pass = field('Password', { type: 'password', name: 'password', autocomplete: 'new-password', minlength: ACC.MIN_PASSWORD });
+        form.appendChild(pass.wrap);
+        var legacy = accounts.legacySummary();
+        if (legacy) {
+          keep = h('input', { type: 'checkbox', checked: true });
+          var what = [];
+          if (legacy.ratedGames) what.push('rating ' + legacy.rating);
+          if (legacy.games) what.push(legacy.games + ' saved game' + (legacy.games === 1 ? '' : 's'));
+          form.appendChild(h('label', { class: 'check' }, [keep, h('span', { text: 'Move the progress already in this browser into this account (' + what.join(', ') + ')' })]));
+        }
+      } else {
+        user = field(cloud ? 'Email' : 'Username', cloud ? { type: 'email', name: 'email', autocomplete: 'email', autocapitalize: 'none' }
+          : { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
+        pass = field('Password', { type: 'password', name: 'password', autocomplete: 'current-password' });
+        form.appendChild(user.wrap); form.appendChild(pass.wrap);
+        if (cloud) form.appendChild(h('button', { class: 'auth-link right', type: 'button', onclick: resetForm }, ['Forgot password?']));
+      }
+      var err = h('div', { class: 'auth-error', role: 'alert' });
+      var label = mode === 'signin' ? 'Sign in' : 'Create account';
+      var submit = h('button', { class: 'btn primary block', type: 'submit' }, [label]);
+      form.appendChild(err); form.appendChild(submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submit.disabled) return;
+        err.textContent = ''; submit.disabled = true; submit.textContent = mode === 'signin' ? 'Signing in…' : 'Creating account…';
+        var job = mode === 'signin' ? accounts.signIn({ login: user.input.value.trim(), password: pass.input.value })
+          : accounts.signUp({ username: user.input.value.trim(), email: email ? email.input.value.trim() : null, password: pass.input.value, keepExisting: !!(keep && keep.checked) });
+        job.then(function (res) {
+          if (res && res.confirm) { mode = 'signin'; render('Almost done: open the link we sent to ' + res.email + ', then sign in here.'); return; }
+          enterAccount(true);
+        }, function (failure) {
+          err.textContent = failure && failure.message ? failure.message : 'Something went wrong. Try again.';
+          submit.disabled = false; submit.textContent = label;
+        });
+      });
+      card.appendChild(form);
+      card.appendChild(h('div', { class: 'auth-or' }, [h('span', { text: 'or' })]));
+      card.appendChild(h('button', { class: 'btn ghost block', type: 'button', onclick: function () { accounts.signInGuest(); enterAccount(true); } }, ['Play as a guest']));
+      card.appendChild(h('p', { class: 'auth-note', text: (cloud ? '' : 'Accounts are kept in this browser, on this device. ') + 'Guest games and ratings are not saved.' }));
+      setTimeout(function () { if (document.activeElement === document.body || !card.contains(document.activeElement)) user.input.focus({ preventScroll: true }); }, 30);
+    }
+    render(notice);
+    document.body.appendChild(screen);
+  }
+  // Load the signed-in account's data and show the app.
+  function enterAccount(fresh) {
+    var auth = $('authScreen');
+    if (auth) auth.remove();
+    document.body.classList.remove('locked');
+    stopEngines();
+    clearInterval(clockTimer);
+    game = null; live = null; view = 0;
+    loadUserData();
+    board.userArrows = []; board.userMarks = {};
+    board.setEngineArrows([]); board.setBadge(-1);
+    board.setPosition(START_FEN, false);
+    renderRatingChip();
+    renderPlayers();
+    if (!resumeCurrent()) setView('play');
+    var u = me();
+    if (fresh && u) toast(u.kind === 'guest' ? 'Playing as a guest' : 'Signed in as ' + u.username);
+    if (u && u.kind === 'cloud') syncFromCloud();
+  }
+  function newPasswordDialog() {
+    var input = h('input', { type: 'password', autocomplete: 'new-password', minlength: ACC.MIN_PASSWORD, 'aria-label': 'New password' });
+    var err = h('div', { class: 'auth-error', role: 'alert' });
+    var save = h('button', { class: 'btn primary', style: 'font-size:16px;padding:11px' }, ['Save password']);
+    var m = modal(h('div', { class: 'dialog' }, [h('div', { class: 'hd' }, [h('h3', { text: 'Choose a new password', style: 'font-size:20px' })]),
+      h('div', { class: 'bd' }, [h('label', { class: 'field' }, [h('span', { text: 'New password' }), input]), err,
+        h('div', { class: 'row' }, [h('button', { class: 'btn', onclick: function () { m.remove(); } }, ['Later']), save])])]));
+    save.onclick = function () {
+      err.textContent = ''; save.disabled = true;
+      accounts.updatePassword(input.value).then(function () { m.remove(); toast('Password changed'); },
+        function (failure) { err.textContent = failure.message; save.disabled = false; });
+    };
+    input.focus();
+  }
+  function signOut() {
+    var u = me();
+    stopEngines();
+    clearInterval(clockTimer);
+    clearTimeout(syncTimer);
+    var flush = u && u.kind === 'cloud' ? pushToCloud() : Promise.resolve();
+    flush.then(function () { return accounts.signOut(); }).then(function () {
+      game = null; live = null; view = 0;
+      loadUserData();
+      board.setPosition(START_FEN, false);
+      renderRatingChip();
+      renderPlayers();
+      setView('play');
+      showAuth();
+    });
+  }
+  // Cloud accounts: merge the server's copy with this browser's, then save both.
+  function syncFromCloud() {
+    var u = me();
+    return accounts.pull().then(function (remote) {
+      var now = me();
+      if (!remote || !now || now.id !== u.id) return;
+      var merged = ACC.mergeData({ profile: profile, games: savedGames }, remote.data, C.validProfile, 40);
+      profile = merged.profile; savedGames = merged.games;
+      accounts.save('profile', profile); accounts.save('games', savedGames);
+      renderRatingChip(); renderPlayers();
+      if (currentView === 'profile' || (!game && currentView === 'play')) renderPanel();
+      return pushToCloud();
+    }, accountTrouble);
+  }
+  function cloudGame(r) {
+    // Reviews are re-run when a game is opened; keep only the summary.
+    var c = Object.assign({}, r);
+    if (r.review) c.review = { complete: false, summary: r.review.summary || null, playedLike: r.review.playedLike || null };
+    return c;
+  }
+  function pushToCloud() {
+    var u = me();
+    if (!u || u.kind !== 'cloud') return Promise.resolve();
+    return accounts.push({ version: 1, profile: profile, games: savedGames.map(cloudGame) }).then(null, accountTrouble);
+  }
+  function accountTrouble(e) {
+    if (!me()) { showAuth('Your session ended. Sign in again to keep saving your games.'); return; }
+    if (e && e.code !== 'network') toast('Account sync failed: ' + e.message);
   }
 
   /* ============================== misc ============================== */
@@ -4828,7 +5540,7 @@ ChessCore(undefined, { ttBits: 16 });
   function renderRatingChip() {
     var chip = $('ratingChip');
     chip.innerHTML = '';
-    chip.appendChild(h('span', { class: 'avatar', text: 'Y', style: 'background:#7DB34E' }));
+    chip.appendChild(h('span', { class: 'avatar', text: myInitial(), style: 'background:#7DB34E' }));
     chip.appendChild(document.createTextNode(String(profile.rating) + (profile.games < 10 ? '?' : '')));
     chip.onclick = function () { setView('profile'); };
     chip.style.cursor = 'pointer';
@@ -4859,10 +5571,19 @@ ChessCore(undefined, { ttBits: 16 });
 
   /* ============================== start ============================= */
   applySettings();
-  renderRatingChip();
   board.setPosition(START_FEN, false);
+  renderRatingChip();
   renderPlayers();
-  if (!resumeCurrent()) setView('play');
+  setView('play');
+  accounts.restore().then(function (user) {
+    var link = accounts.linkInfo();
+    // Drop the tokens an email link put in the address bar.
+    if (link && self.history && self.history.replaceState) self.history.replaceState(null, '', self.location.pathname + self.location.search);
+    if (!user) { showAuth(link && link.error); return; }
+    enterAccount(false);
+    if (link && link.type === 'recovery') newPasswordDialog();
+    else if (link && link.type === 'signup') toast('Email confirmed. Welcome, ' + user.username + '!');
+  }, function () { showAuth(); });
 })();
 
 /* ---- web/training-ui.js ---- */

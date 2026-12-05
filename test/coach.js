@@ -51,6 +51,27 @@ assert.strictEqual(C.describe({ cls: 'mistake', san: 'Qh5', bestSan: 'Nf3' }), '
 assert.strictEqual(C.describe({ cls: 'excellent', san: 'Nf3', bestSan: 'Nc3' }), 'Nf3 is excellent. Best was Nc3.');
 assert.strictEqual(C.describe({ cls: 'inaccuracy', san: 'a3', bestSan: 'd4' }), 'a3 is an inaccuracy. Best was d4.');
 C.CLASS_ORDER.forEach(name => assert(C.CLASSES[name] && C.CLASSES[name].symbol.length <= 2, 'class ' + name));
+assert.strictEqual(summary.w.moves, 1, 'moves counts only non-book moves');
+
+// "Played like": rises with accuracy, stays on the scale, needs enough moves,
+// and pulls short games toward the middle of the scale.
+const PL = C.PLAYED_LIKE;
+let previous = -Infinity;
+for (let acc = 0; acc <= 100; acc += 0.5) {
+  const r = C.playedLike({ accuracy: acc, moves: 40 });
+  assert(r >= previous, 'played like never falls as accuracy rises (' + acc + ')');
+  assert(r >= PL.min && r <= PL.max && r % PL.step === 0, 'played like on the scale: ' + r);
+  previous = r;
+}
+assert(C.playedLike({ accuracy: 99.5, moves: 40 }) >= 2300, 'near-perfect play rates as a strong bot');
+assert(C.playedLike({ accuracy: 45, moves: 40 }) <= 500, 'very inaccurate play rates as a beginner');
+assert.strictEqual(C.playedLike({ accuracy: 95, moves: PL.minMoves - 1 }), null, 'too few moves');
+assert.strictEqual(C.playedLike({ accuracy: null, moves: 30 }), null);
+assert.strictEqual(C.playedLike(null), null);
+const shortGame = C.playedLike({ accuracy: 99, moves: PL.minMoves }), longGame = C.playedLike({ accuracy: 99, moves: 60 });
+assert(shortGame < longGame && shortGame > PL.center, 'short games are shrunk toward the centre');
+assert.strictEqual(C.playedLike({ accuracy: 88, counts: { best: 20, book: 6, mistake: 4 } }), C.playedLike({ accuracy: 88, moves: 24 }),
+  'move count can come from the class counts of older reviews');
 
 // Opening names use the longest matching prefix.
 assert.strictEqual(C.openingName(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']), 'Ruy Lopez: Morphy Defense');

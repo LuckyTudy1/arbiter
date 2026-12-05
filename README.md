@@ -30,8 +30,10 @@ and trainer are embedded in this one file, so it also works offline.
   brilliant, great and miss) with the engine's preferred move. Ask for a
   **hint**, **undo** or **retry** a mistake, and watch the evaluation bar.
 - **Game review**: after every game, Arbiter analyses each position. You get
-  both sides' accuracy, an evaluation graph, counts of each move class, the
-  key moments and a comment on every move, with an arrow showing the best move.
+  both sides' accuracy and a **played like** rating (the level on Arbiter's
+  scale that the moves resemble), an evaluation graph, counts of each move
+  class, the key moments and a comment on every move, with an arrow showing
+  the best move.
   **Practice** from any position against a bot with the coach on.
 - **Rating**: rated games move your Arbiter rating (Elo, starting at 1000;
   the first ten games are provisional and move faster). The Rating tab shows
@@ -46,8 +48,11 @@ coach feedback sits right under it, and the game buttons (undo, hint, previous
 and next move) are in a bar along the bottom edge, so you can step through a
 review without scrolling.
 
-Games, rating and settings stay in this browser's local storage. An unfinished
-game against a bot resumes after a reload.
+**Accounts**: you sign in (or play as a guest), and your rating, games and
+unfinished game are kept in your account. Out of the box, accounts are kept in
+the browser that made them. Connect a free Supabase project and they work from
+any device: see [docs/ACCOUNTS.md](docs/ACCOUNTS.md). An unfinished game
+against a bot resumes after a reload.
 
 Bot and player ratings use **Arbiter's own scale**. Bots are anchored by
 search depth, time and deliberate errors, not by games against rated humans.

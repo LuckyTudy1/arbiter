@@ -6,9 +6,11 @@ const E = require('../arbiter-engine.js');
 const LearningCore = require('../training.js');
 
 function parse(argv) {
-  const values = { generations: 1, games: 8, 'arena-games': 40, movetime: 10, depth: 3,
-    'max-plies': 240, epochs: 4, 'learning-rate': 0.01, 'replay-size': 20000,
-    seed: 1, output: '.arbiter-training' };
+  const values = { generations: 1, games: 8, 'arena-games': 400, movetime: 10, depth: 3,
+    'max-plies': 240, epochs: 4, 'learning-rate': 0.0001, 'batch-size': 32, optimizer: 'adam',
+    'result-weight': 0, 'weight-decay': 0,
+    'replay-size': 20000, gate: 'sprt', 'gate-elo0': 0, 'gate-elo1': 15, seed: 1, output: '.arbiter-training' };
+  const text = ['output', 'resume', 'optimizer', 'gate'];
   const switches = new Set(['continuous', 'help']);
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, '');
@@ -16,12 +18,21 @@ function parse(argv) {
     if (switches.has(key)) { values[key] = true; continue; }
     const value = argv[++i];
     if (!value || value.startsWith('--')) throw new Error('Missing value for --' + key);
-    values[key] = ['output', 'resume'].includes(key) ? value : Number(value);
+    values[key] = text.includes(key) ? value : Number(value);
   }
   for (const [key, val] of Object.entries(values)) {
-    if (typeof val === 'number' && (!Number.isFinite(val) || (key === 'seed' ? val < 0 : val <= 0) || (!['learning-rate'].includes(key) && !Number.isInteger(val)))) throw new Error('Invalid --' + key);
+    const signed = key === 'gate-elo0' || key === 'gate-elo1';
+    const zeroAllowed = ['seed', 'result-weight', 'weight-decay'].includes(key);
+    const fractional = ['learning-rate', 'gate-elo0', 'gate-elo1', 'result-weight', 'weight-decay'].includes(key);
+    if (typeof val === 'number' && (!Number.isFinite(val) || (signed ? false : zeroAllowed ? val < 0 : val <= 0) ||
+      (!fractional && !Number.isInteger(val)))) throw new Error('Invalid --' + key);
   }
+  if (!['adam', 'sgd'].includes(values.optimizer)) throw new Error('--optimizer must be adam or sgd');
+  if (!['sprt', 'hoeffding'].includes(values.gate)) throw new Error('--gate must be sprt or hoeffding');
+  if (!(values['gate-elo1'] > values['gate-elo0'])) throw new Error('--gate-elo1 must exceed --gate-elo0');
   if (values['arena-games'] % 2) throw new Error('--arena-games must be even for paired colours');
+  if (values['result-weight'] > 1) throw new Error('--result-weight must be between 0 and 1');
+  if (values['weight-decay'] >= 1) throw new Error('--weight-decay must be below 1');
   return values;
 }
 function atomicJSON(file, data) {
@@ -33,11 +44,14 @@ async function main(argv) {
   const args = parse(argv);
   if (args.help) {
     console.log('Usage: npm run train -- [--generations 1 | --continuous] [--output .arbiter-training]\n' +
-      '  --games 8 --arena-games 40 --movetime 10 --depth 3 --max-plies 240\n' +
-      '  --epochs 4 --learning-rate 0.01 --replay-size 20000 --seed 1\n' +
+      '  --games 8 --arena-games 400 --movetime 10 --depth 3 --max-plies 240\n' +
+      '  --epochs 4 --optimizer adam --learning-rate 0.0001 --batch-size 32 --replay-size 20000 --seed 1\n' +
+      '  --result-weight 0 --weight-decay 0   (blend game results into labels; L2 decay)\n' +
+      '  --gate sprt --gate-elo0 0 --gate-elo1 15   (or --gate hoeffding)\n' +
       '  --resume path/to/checkpoint.json\n' +
-      'Existing output/checkpoint.json resumes automatically. Weights are promoted only after\n' +
-      'a confidence-gated arena. A training run does not establish an absolute Elo rating.');
+      'Existing output/checkpoint.json resumes automatically. --arena-games is the most games the\n' +
+      'sequential gate may play; it stops as soon as the test decides. A training run does not\n' +
+      'establish an absolute Elo rating.');
     return;
   }
   const directory = path.resolve(args.output);
@@ -52,7 +66,9 @@ async function main(argv) {
   const savedOptions = state.options || (state.report && state.report.options) || {};
   const optionNames = { games: 'selfPlayGames', 'arena-games': 'arenaGames', movetime: 'moveTime',
     depth: 'maxDepth', 'max-plies': 'maxPlies', epochs: 'epochs',
-    'learning-rate': 'learningRate', 'replay-size': 'maxReplay', seed: 'seed' };
+    'learning-rate': 'learningRate', 'replay-size': 'maxReplay', seed: 'seed', optimizer: 'optimizer',
+    'batch-size': 'batchSize', gate: 'gate', 'gate-elo0': 'gateElo0', 'gate-elo1': 'gateElo1',
+    'result-weight': 'resultWeight', 'weight-decay': 'weightDecay' };
   for (const [flag, name] of Object.entries(optionNames)) {
     if (!argv.includes('--' + flag) && savedOptions[name] !== undefined) args[flag] = savedOptions[name];
   }
@@ -60,7 +76,9 @@ async function main(argv) {
   for (let run = 0; args.continuous || run < args.generations; run++) {
     const opts = { selfPlayGames: args.games, arenaGames: args['arena-games'], moveTime: args.movetime,
       maxDepth: args.depth, maxPlies: args['max-plies'], epochs: args.epochs,
-      learningRate: args['learning-rate'], maxReplay: args['replay-size'],
+      learningRate: args['learning-rate'], maxReplay: args['replay-size'], optimizer: args.optimizer,
+      batchSize: args['batch-size'], gate: args.gate, gateElo0: args['gate-elo0'], gateElo1: args['gate-elo1'],
+      resultWeight: args['result-weight'], weightDecay: args['weight-decay'],
       seed: args.seed, generation: state.generation + 1 };
     const result = trainer.runGeneration(state.champion, state.replay, opts, progress => {
       console.log(JSON.stringify(progress));

@@ -1,0 +1,21 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Whitespace check
+        run: git diff --check $(git hash-object -t tree /dev/null) HEAD
+      - name: Tests (browser embedding, perft, engine, neural, training, match, platform)
+        run: npm test

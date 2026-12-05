@@ -116,7 +116,41 @@ extreme.outputWeights.fill(16);
 E.loadNetwork(extreme);
 for (const fen of fens) assert(Math.abs(residual(fen)) <= 2000);
 
+// Incremental accumulators must match a fresh evaluation along searched lines,
+// including captures, castling, en passant, promotions, unmakes and null moves.
+const incremental = E.createNetwork({ hidden: 8, seed: 21 });
+incremental.outputWeights = incremental.outputWeights.map((_, i) => Math.cos(i) * 0.7);
+E.loadNetwork(incremental);
+let rngState = 12345;
+const pick = n => { rngState = (Math.imul(rngState, 1103515245) + 12345) >>> 0; return rngState % n; };
+for (const start of [fens[0], fens[1], '4k3/1P6/8/3pP3/8/8/8/R3K2R w KQ d6 0 1']) {
+  const line = new E.Position(start);
+  for (let ply = 0; ply < 80; ply++) {
+    const legal = line.legalMoves();
+    if (!legal.length) break;
+    line.makeMove(legal[pick(legal.length)]);
+    if (pick(3) === 0) continue;
+    const fresh = E.evaluate(new E.Position(line.fen()));
+    assert(Math.abs(E.evaluate(line) - fresh) < 1e-6, 'incremental evaluation drifted at ' + line.fen());
+    if (pick(5) === 0 && line.history.length > 1) line.unmakeMove();
+  }
+}
+E.think(new E.Position(fens[1]), { maxDepth: 5, moveTime: 5000 });
+// A searched position re-evaluates identically after search used null moves.
+const searched = new E.Position(fens[1]);
+assert(Math.abs(E.evaluate(searched) - E.evaluate(new E.Position(fens[1]))) < 1e-9);
+
+// Optimizers: Adam (default) and SGD both learn; options are validated first.
+for (const optimizer of ['adam', 'sgd']) {
+  E.loadNetwork(E.createNetwork({ hidden: 8, seed: 3 }));
+  const fit = E.trainNetwork(samples, { epochs: 300, learningRate: optimizer === 'adam' ? 0.02 : 0.05, optimizer, batchSize: 2, seed: 4 });
+  assert(fit.lossAfter < fit.lossBefore / 5, optimizer + ' must fit the labels');
+  assert.strictEqual(fit.optimizer, optimizer);
+}
+assert.throws(() => E.trainNetwork(samples, { optimizer: 'rmsprop' }), /optimizer/);
+assert.throws(() => E.trainNetwork(samples, { batchSize: 0 }), /batchSize/);
+
 E.loadNetwork(null);
 assert.strictEqual(E.exportNetwork(), null);
 assert.deepStrictEqual(positions.map(p => E.evaluate(p)), baseline, 'disabling the model restores classical evaluation');
-console.log('ok   neural training, validation, determinism, serialization, symmetry, and classical fallback');
+console.log('ok   neural training (Adam/SGD), incremental accumulators, validation, determinism, serialization, symmetry, and classical fallback');

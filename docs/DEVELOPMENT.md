@@ -10,9 +10,10 @@ npm run build
 npm test
 ```
 
-`npm run build` copies the engine, portable trainer and training controls into
-the standalone browser page. `npm test` rejects a stale embedded page before
-running the verification suite.
+`npm run build` generates the standalone browser page, `index.html`, from
+`web/shell.html`. It fills in the stylesheet, the engine, the portable trainer
+and the web modules. `npm test` rejects a stale page before running the
+verification suite. Never edit `index.html` by hand.
 
 ## Source layout
 
@@ -22,15 +23,35 @@ running the verification suite.
 | `training.js` | Portable self-play, replay, training, validation metrics and arena |
 | `tools/train.js` | CLI arguments, checkpoint persistence and resume |
 | `tools/match.js` | External UCI process lifecycle, paired matches, JSON and PGN |
-| `tools/sync-browser.js` | Generate embedded browser sources; `--check` detects drift |
-| `web/training-ui.js` | Training lab controls, storage, import/export and training worker |
-| `index.html` | Browser layout, playing controls and generated source blocks |
+| `tools/sprt.js` | Engine-vs-engine SPRT for testing changes |
+| `tools/sync-browser.js` | Generate `index.html`; `--check` detects drift |
+| `web/shell.html` | Page markup with generated-block markers |
+| `web/app.css` | All app styles and board themes |
+| `web/app.js` | Board, game flow, bots, coach, review, rating, settings |
+| `web/coach.js` | Pure logic: move classes, accuracy, ratings, bots, PGN |
+| `web/engine-client.js` | Web Worker search client with cancel and fallback |
+| `web/pieces.js` | The original SVG piece set |
+| `web/training-ui.js` | Lab tab: training worker, storage, import/export |
+| `index.html` | Generated page; do not edit |
+| `docs/benchmarks/` | Saved external match reports |
 | `test/` | Correctness and integration checks |
 
-Edit the engine in `arbiter-engine.js`, trainer in `training.js`, and training
-controls in `web/training-ui.js`. Rebuild afterward. Changes inside generated
-blocks in `index.html` are overwritten. Board layout and playing controls live
-in the page outside those blocks.
+`web/coach.js`, `web/engine-client.js` and `web/pieces.js` have no DOM access.
+They load in Node, which is how `test/coach.js` and `test/web.js` exercise them.
+`web/app.js` is the only module that touches the page. Every engine search in
+the page goes through an `EngineClient`. Each client owns a worker, built from
+a blob of the engine source with its own transposition table. A cancelled
+search terminates its worker and restarts it, so stale results are never
+delivered. The page keeps its own small engine for move validation and as a
+fallback.
+
+The page stores everything in `localStorage` under these keys:
+
+- `arbiter.settings.v1`, `arbiter.setup.v1`: settings and the last game setup
+- `arbiter.profile.v1`: rating, history and per-bot record
+- `arbiter.games.v1`: the last 40 games with their reviews
+- `arbiter.current.v1`: the unfinished game
+- `arbiter.learning.v1`: the lab checkpoint
 
 ## Engine and learning interfaces
 
@@ -64,6 +85,12 @@ const generation = trainer.runGeneration(null, null, {
 champion and replay into the next call. The CLI handles persistence; browser
 training runs the same code inside a worker.
 
+Bot strength settings are plain objects passed to `chooseMove(position, cfg)`:
+`{ depth, time, slack, wobble, blunder, book, bookPlies }`. `slack` and
+`wobble` let a bot pick a near-best move. `blunder` is the chance of playing a
+random searched move. `bookPlies` limits opening-book use. The browser bots in
+`web/coach.js` are defined this way; numeric levels 1–5 still work.
+
 Library option names differ from CLI flags: `selfPlayGames` maps to `--games`,
 `arenaGames` to `--arena-games`, `moveTime` to `--movetime`, `maxDepth` to
 `--depth`, `maxPlies` to `--max-plies`, and `maxReplay` to `--replay-size`.
@@ -75,20 +102,51 @@ the CLI and browser explicitly use 240 plies and 4 epochs.
 - `test/perft.js`: 26 standard move-generation counts, including castling,
   en passant, promotions and pins.
 - `test/engine.js`: evaluation symmetry, sampled SEE correctness, SAN
-  round-trips and known tactics.
-- `test/neural.js`: learning, validation, deterministic updates, model copies,
-  serialization, score bounds, symmetry and classical fallback.
+  round-trips, known tactics, and 1 ms searches that still complete depth 1.
+- `test/neural.js`: Adam/SGD learning, incremental accumulators against full
+  evaluation, validation, determinism, serialization, symmetry and fallback.
 - `test/training.js`: replay/RNG resume, permanent game partitions, truncation,
-  candidate continuation, paired confidence gates and error restoration.
+  candidate continuation, SPRT and Hoeffding gates, and error restoration.
 - `test/match.js`: fake UCI process integration, model loading, pairing, legal
   moves, malformed responses, timeouts, cleanup and JSON/PGN output.
+- `test/sprt.js`: pentanomial statistics, decisions and a short real run.
+- `test/coach.js`: accuracy, move classification thresholds, ratings, bot
+  configurations, clocks and PGN round-trips.
+- `test/web.js`: the engine client against a fake worker (cancellation, stale
+  results, model replay after restart, fallback), the real worker body in an
+  isolated context, the piece set and the generated page.
 - `test/platform.js`: search labels, isolated engines, UCI model selection,
-  CLI checkpoint/settings resume and stale browser-search rejection.
+  `stop`/`isready` during `go infinite`, and CLI checkpoint/settings resume.
 
-Browser checks should also cover playing a move, starting a new game during
-search, importing valid/invalid models, training start/stop, a completed
-generation, checkpoint export and persistence across reload. These UI checks
-are separate from the dependency-free `npm test` suite.
+The page itself is checked in a real browser, outside `npm test`. The checks:
+
+- play rated and training games by dragging and by clicking
+- promotion, hints, undo, resign and abort, and the result dialog
+- the review of a finished game and of an imported PGN
+- the rating page, settings, the analysis board and the lab tab
+- a phone-sized viewport
+- no console errors
+
+Playwright with Chromium works well for this.
+
+## Testing engine changes with SPRT
+
+```sh
+npm run sprt -- --new ./arbiter-engine.js --base-ref HEAD~1 --movetime 50
+```
+
+`tools/sprt.js` plays the two engines from balanced openings with colours
+reversed. Each opening takes a book line of random length (at least four plies)
+and adds two random legal plies. A depth-6 search must then score it within 1.2
+pawns. It updates a pentanomial
+log-likelihood ratio after every pair and stops once it accepts H0
+(`--elo0`, default 0) or H1 (`--elo1`, default 10).
+
+`--base-ref` extracts the engine from any commit. `--new-option Name=Value` and
+`--base-option` set UCI options. `--out` saves a JSON report. Small changes
+need many pairs: a few Elo usually takes thousands. Keep a change only if
+H1 is accepted. Use `--elo0 -10 --elo1 0` to check that a simplification is not
+a regression.
 
 ## Change and release guidance
 

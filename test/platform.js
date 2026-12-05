@@ -4,7 +4,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const vm = require('vm');
 const E = require('../arbiter-engine.js');
 const { parse, atomicJSON } = require('../tools/train.js');
 const LearningCore = require('../training.js');
@@ -27,27 +26,12 @@ assert.strictEqual(isolated.networkInfo().loaded, true);
 assert.throws(() => parse(['--arena-games','3']));
 assert.throws(() => parse(['--epochs','NaN']));
 assert.strictEqual(parse(['--seed','0']).seed,0);
-// Exercise the actual page handlers: restarting while a model is queued must
-// reject the old worker's result and preserve a subsequently selected model.
-const html = fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8');
-const page = { thinking:true, searchId:9, pendingNetwork:undefined, watchdog:null,
-  workerProbe:null, humanColor:0, WHITE:0, BLACK:8, self:{}, loaded:[], terminated:0,
-  worker:{terminate(){page.terminated++;},postMessage(){}},
-  API:{loadNetwork(model){page.loaded.push(model);},Position:function(){this.side=0;this.fen=()=> 'start';}},
-  $(){return {};},clearTimeout(){},setTimeout(){},setEvalBar(){},render(){},
-  startWorker(){page.worker={postMessage(){},terminate(){page.terminated++;}};},
-  showInfo(){throw new Error('A stale search must not update the display');} };
-vm.createContext(page);
-for(const name of ['setNetwork','newGame','onEngineMessage']) {
-  const source = html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
-  assert(source,'page handler exists: '+name);
-  vm.runInContext(source[0],page);
-}
-vm.runInContext("setNetwork('queued'); newGame('w'); setNetwork('latest'); onEngineMessage({data:{type:'result',id:9,f:100,t:68,p:0}});",page);
-assert.deepStrictEqual(page.loaded,['queued','latest']);
-assert.strictEqual(page.pendingNetwork,undefined);
-assert.strictEqual(page.terminated,1);
-assert.strictEqual(page.moveLog.length,0);
+assert.strictEqual(parse([])['learning-rate'],0.0001);
+assert.strictEqual(parse(['--result-weight','0.25'])['result-weight'],0.25);
+assert.strictEqual(parse(['--weight-decay','0'])['weight-decay'],0);
+assert.throws(() => parse(['--result-weight','1.5']));
+assert.throws(() => parse(['--weight-decay','1']));
+assert.throws(() => parse(['--weight-decay','-0.1']));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arbiter-platform-'));
 try {
   const modelPath = path.join(dir, 'model with spaces.json');
@@ -61,6 +45,40 @@ try {
   assert(uci.stdout.includes('readyok'));
   assert(/bestmove [a-h][1-8][a-h][1-8]/.test(uci.stdout));
   assert(uci.stdout.includes('info string evaluation classical'));
+  // The search runs on its own thread: isready and stop must answer during `go infinite`.
+  const live = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+  let liveOut = '';
+  live.stdout.on('data', chunk => { liveOut += chunk; });
+  live.stdin.write('uci\nposition startpos\ngo infinite\n');
+  setTimeout(() => live.stdin.write('isready\n'), 300);
+  setTimeout(() => live.stdin.write('stop\n'), 600);
+  setTimeout(() => live.stdin.end('quit\n'), 900);
+  const liveTimer = setTimeout(() => { live.kill(); }, 8000);
+  live.on('exit', code => {
+    clearTimeout(liveTimer);
+    assert.strictEqual(code, 0, 'quit must end the engine after stop');
+    assert(/readyok[\s\S]*bestmove [a-h][1-8][a-h][1-8]/.test(liveOut), 'isready then bestmove during an infinite search: ' + liveOut.slice(-200));
+    console.log('ok platform: UCI stop/isready during infinite search');
+  });
+  // `go ponder` searches without a limit; after ponderhit the normal clock applies.
+  const ponder = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+  let ponderOut = '', hitAt = 0;
+  ponder.stdout.on('data', chunk => {
+    ponderOut += chunk;
+    if (hitAt && /bestmove/.test(ponderOut) && !ponder.answered) { ponder.answered = Date.now() - hitAt; ponder.stdin.end('quit\n'); }
+  });
+  ponder.stdin.write('uci\nposition startpos moves e2e4\ngo ponder wtime 9000 btime 9000\n');
+  setTimeout(() => {
+    assert(!/bestmove/.test(ponderOut), 'no bestmove while pondering');
+    hitAt = Date.now(); ponder.stdin.write('ponderhit\n');
+  }, 700);
+  const ponderTimer = setTimeout(() => { ponder.kill(); }, 8000);
+  ponder.on('exit', code => {
+    clearTimeout(ponderTimer);
+    assert.strictEqual(code, 0, 'ponder search must end after ponderhit: ' + ponderOut.slice(-200));
+    assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
+    console.log('ok platform: go ponder and ponderhit');
+  });
   const output = path.join(dir, 'learning');
   const cliPath = path.resolve(__dirname, '../tools/train.js');
   const args = [cliPath,'--output',output,'--games','2','--arena-games','2','--depth','1','--movetime','2','--max-plies','12','--epochs','1'];

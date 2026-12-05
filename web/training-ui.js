@@ -7,25 +7,19 @@
   var trainingWorker = null;
   var lastCandidate = null;
   var storageWarning = '';
-  var style = document.createElement('style');
-  style.textContent = '#learnLab{padding:12px;background:var(--panel);margin-top:14px;border:1px solid var(--line)}' +
-    '#learnLab h2{margin:0 0 8px;font-size:14px;color:var(--chalk)}#learnLab p{font-size:11px;color:var(--ink-dim)}' +
-    '#learnLab .actions{display:flex;flex-wrap:wrap;gap:6px}#learnLab button{font:inherit;font-size:11px;padding:8px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line);cursor:pointer}' +
-    '#learnLab button:disabled{opacity:.45;cursor:default}#learnStatus{white-space:pre-wrap;overflow-wrap:anywhere}';
-  document.head.appendChild(style);
   var panel = document.createElement('section');
   panel.id = 'learnLab';
   panel.setAttribute('aria-label', 'Self-training lab');
-  panel.innerHTML = '<h2>Self-training lab</h2>' +
-    '<p>Arbiter plays itself, learns a neural evaluation, then tests it against its current champion. Only a candidate with convincing match results becomes the playing model.</p>' +
-    '<p id="learnStatus" role="status" aria-live="polite"></p>' +
-    '<div class="actions"><button id="learnStart">Start training</button><button id="learnStop" disabled>Stop</button>' +
-    '<button id="learnExport">Export checkpoint</button><button id="learnCandidate" disabled>Export candidate</button>' +
-    '<button id="learnImport">Import model / checkpoint</button><button id="learnReset">Reset learning</button></div>' +
+  panel.innerHTML = '<p>Arbiter plays itself, learns a neural evaluation, then tests it against its current champion in a sequential match. Only a candidate that passes the test becomes the model every bot uses.</p>' +
+    '<div id="learnStatus" class="lab-status" role="status" aria-live="polite"></div>' +
+    '<div class="actions"><button class="btn primary" id="learnStart">Start training</button><button class="btn" id="learnStop" disabled>Stop</button></div>' +
+    '<div class="section-label">Models</div>' +
+    '<div class="actions"><button class="btn small" id="learnExport">Export checkpoint</button><button class="btn small" id="learnCandidate" disabled>Export candidate</button>' +
+    '<button class="btn small" id="learnImport">Import</button><button class="btn small ghost" id="learnReset">Reset learning</button></div>' +
     '<input id="learnFile" type="file" accept=".json,application/json" hidden>' +
-    '<p>Training runs on this device and uses CPU and battery. Completed generations save locally. 3000+ Elo is a goal; this version has no verified rating.</p>';
-  document.querySelector('.wrap').appendChild(panel);
-  function el(id) { return document.getElementById(id); }
+    '<p class="mode-note">Training runs on this device and uses CPU and battery. Completed generations save locally. Small self-play runs rarely beat the hand-written evaluation; the match test keeps the current champion when they do not.</p>';
+  ((self.ArbiterUI && self.ArbiterUI.labMount) || document.getElementById('labMount') || document.body).appendChild(panel);
+  function el(id) { return panel.querySelector('#' + id); }
   function status(message) { el('learnStatus').textContent = message + (storageWarning ? '\n' + storageWarning : ''); }
   function progressText(progress) {
     if (progress.phase === 'selfplay') return 'Self-play game ' + progress.game + '/' + progress.games + ' · ply ' + progress.ply + ' · ' + progress.samples + ' sampled positions';
@@ -43,7 +37,7 @@
     if (!value || value.format !== 'arbiter-training' || value.version !== 1 || !Number.isInteger(value.generation) || value.generation < 0 || !('champion' in value)) throw new Error('Unsupported checkpoint');
     // Validate independently, without replacing the playing model on failure.
     var scope = {};
-    ChessCore(scope);
+    ChessCore(scope, { ttBits: 10 });
     scope.ChessAPI.loadNetwork(value.champion);
     if (value.replay && value.replay.samples && value.replay.samples.length > 20000) throw new Error('Checkpoint replay exceeds the browser limit of 20,000 positions');
     return value;
@@ -61,8 +55,9 @@
     function next() {
       try {
         var result = learner.runGeneration(current.champion, current.replay, {
-          selfPlayGames: 8, arenaGames: 40, moveTime: 10, maxDepth: 3, maxPlies: 240,
-          epochs: 4, learningRate: 0.01, maxReplay: 2000, seed: 1,
+          selfPlayGames: 8, arenaGames: 200, moveTime: 10, maxDepth: 3, maxPlies: 240,
+          epochs: 4, learningRate: 0.0001, resultWeight: 0, optimizer: 'adam', batchSize: 32, maxReplay: 5000,
+          gate: 'sprt', gateElo0: 0, gateElo1: 40, seed: 1,
           generation: current.generation + 1
         }, function (progress) { self.postMessage({ type: 'progress', progress: progress }); });
         current = { format: 'arbiter-training', version: 1, generation: current.generation + 1,
@@ -83,7 +78,7 @@
     if (trainingWorker) return;
     var url;
     try {
-      var source = '(' + ChessCore.toString() + ')();\n' + LearningCore.toString() + '\n(' + workerMain.toString() + ')();';
+      var source = '(' + ChessCore.toString() + ')(undefined, { ttBits: 18 });\n' + LearningCore.toString() + '\n(' + workerMain.toString() + ')();';
       url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
       trainingWorker = new Worker(url);
       URL.revokeObjectURL(url);
@@ -136,7 +131,7 @@
         if (value && value.format === 'arbiter-training') state = validateCheckpoint(value);
         else {
           // Preserve the existing model if validation throws.
-          var scope = {}; ChessCore(scope); scope.ChessAPI.loadNetwork(value);
+          var scope = {}; ChessCore(scope, { ttBits: 10 }); scope.ChessAPI.loadNetwork(value);
           state = { format: 'arbiter-training', version: 1, generation: 0, champion: scope.ChessAPI.exportNetwork(), replay: null };
         }
         lastCandidate = null;

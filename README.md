@@ -5,7 +5,12 @@ for playing, training and reviewing games, an optional trainable neural
 evaluator and a self-play training platform. No runtime dependencies or
 external engine code. Runs in a browser, as a UCI engine, or as a library.
 
-[Play Arbiter](https://luckytudy1.github.io/arbiter/)
+### [▶ Play Arbiter in your browser](https://luckytudy1.github.io/arbiter/)
+
+<p>
+  <a href="https://luckytudy1.github.io/arbiter/"><img src="docs/screenshots/review-desktop.png" alt="Game review on a computer: the board with a blunder marked and the best move shown as an arrow, next to the move list and evaluation graph" width="66%"></a>
+  <a href="https://luckytudy1.github.io/arbiter/"><img src="docs/screenshots/review-phone.png" alt="Game review on a phone: the move comment under the board and the review buttons in a bar at the bottom" width="28%"></a>
+</p>
 
 [Plain-text quick start](QUICKSTART.txt) · [Training guide](docs/TRAINING.md) ·
 [Development guide](docs/DEVELOPMENT.md) · [Changelog](CHANGELOG.md)
@@ -35,6 +40,11 @@ and trainer are embedded in this one file, so it also works offline.
   sound, legal-move dots, coordinates, animation speed and review depth in
   Settings. Arrow keys step through moves and `f` flips the board.
 - The **Lab** tab runs the self-training lab (see below).
+
+On a phone the board stays at the top of the screen. The move comment or
+coach feedback sits right under it, and the game buttons (undo, hint, previous
+and next move) are in a bar along the bottom edge, so you can step through a
+review without scrolling.
 
 Games, rating and settings stay in this browser's local storage. An unfinished
 game against a bot resumes after a reload.

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Browser app
+
+- Phones and tablets:
+  - The page no longer scrolls down after each move. The move list scrolls
+    on its own instead.
+  - Game buttons and previous/next move sit in a bar fixed to the bottom of
+    the screen.
+  - The review comment, coach feedback and engine line appear right under the
+    board.
+  - Starting a game or opening a key moment brings the board back into view.
+- A checkmate on the board is shown as 1-0 or 0-1 instead of M0.
+- README screenshots.
+
 ## 3.1.0
 
 ### Browser app

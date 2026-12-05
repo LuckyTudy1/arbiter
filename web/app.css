@@ -152,7 +152,7 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* move list */
 .opening{font-size:13px;color:var(--muted);padding:10px 18px;border-bottom:1px solid var(--border);min-height:39px;display:flex;align-items:center;gap:8px}
 .opening b{color:var(--text);font-weight:600}
-.moves{flex:1;overflow:auto;font-size:14px;padding:6px 0}
+.moves{flex:1;overflow:auto;font-size:14px;padding:6px 0;position:relative}
 .mrow{display:grid;grid-template-columns:48px 1fr 1fr;align-items:center;padding:0 10px}
 .mrow:nth-child(even){background:rgba(255,255,255,.025)}
 .mrow .n{color:var(--faint);font-weight:600;padding-left:8px}
@@ -172,6 +172,10 @@ svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .navrow button{flex:1;height:40px;border:0;border-radius:8px;background:var(--surface-3);display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.28)}
 .navrow button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
 .navrow svg{width:20px;height:20px}
+.controls .btn .ic{display:inline-grid;place-items:center}
+.controls .btn .ic svg{width:18px;height:18px}
+.board-note{display:none}
+.note-hint{color:var(--muted);font-size:14px;padding:12px 14px;background:var(--surface);border-radius:10px}
 .status-line{padding:8px 18px;color:var(--muted);font-size:13px;min-height:36px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px}
 .engine-line{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;color:var(--muted);padding:8px 18px;border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .engine-line b{color:var(--text);margin-right:8px}
@@ -268,9 +272,22 @@ select{background:var(--surface-2);color:var(--text);border:1px solid var(--bord
 /* ---------- responsive ---------- */
 @media (max-width:1100px){
   :root{--board-size:min(calc(100vw - 40px - 30px),62vh)}
-  .layout{flex-direction:column;align-items:center;gap:12px;padding:10px 10px 24px}
-  .panel{width:calc(var(--board-size) + 30px);min-width:0;height:auto;min-height:360px;max-height:none}
-  .moves{max-height:240px}
+  .layout{flex-direction:column;align-items:center;gap:12px;padding:10px 10px calc(92px + env(safe-area-inset-bottom))}
+  .panel{width:calc(var(--board-size) + 30px);min-width:0;height:auto;min-height:0;max-height:none}
+  .moves{max-height:240px;position:relative}
+  /* The comment, coach feedback and engine line sit under the board instead. */
+  .board-note:not([hidden]){display:block;padding-left:30px}
+  .board-note .comment,.board-note .coachbox{margin:0;animation:none}
+  .board-note .engine-line{border:0;padding:10px 14px;background:var(--surface);border-radius:10px}
+  #panel .comment,#panel .coachbox,#panel .engine-line{display:none}
+  /* Game buttons stay on screen, fixed to the bottom edge. */
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:6px;margin:0;
+    padding:8px max(10px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-right));
+    background:rgba(20,22,26,.97);border-top:1px solid var(--border);box-shadow:0 -6px 18px rgba(0,0,0,.35)}
+  .dock .controls,.dock .navrow{display:contents}
+  .dock .btn,.dock .navrow button{flex:1 1 0;min-width:0;height:48px;padding:0 8px;font-size:14px;border-top:0}
+  .dock .btn.primary{flex:1 1 100%;font-size:17px}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 @media (max-width:640px){
   :root{--board-size:calc(100vw - 16px)}
@@ -283,7 +300,21 @@ select{background:var(--surface-2);color:var(--text);border:1px solid var(--bord
   .board-row .evalbar{display:none}
   .player{padding:0 8px;width:100%}
   .panel{width:100%;border-radius:0}
-  .layout{padding:6px 0 20px}
+  .layout{padding:6px 0 calc(76px + env(safe-area-inset-bottom));gap:8px}
+  .board-col{gap:4px}
+  .player{height:36px}
+  .player .avatar{width:30px;height:30px;font-size:14px;border-radius:7px}
+  .player .name{font-size:14px}
   .bot-grid{grid-template-columns:repeat(4,1fr)}
+  .board-note:not([hidden]){padding:0 8px;width:100%}
+  .board-note .comment,.board-note .coachbox{padding:9px 12px;min-height:0;gap:10px}
+  .board-note .big{width:28px;height:28px;font-size:13px}
+  .board-note .txt{font-size:13px}
+  .dock{padding-top:7px;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+  .dock .btn,.dock .navrow button{height:46px}
+  .dock .btn .lbl{display:none}
+  .dock .btn.keep-label .lbl{display:inline}
+  .dock .btn.keep-label{flex:1.6 1 0}
+  .dock.compact .navrow .first,.dock.compact .navrow .last{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

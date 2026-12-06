@@ -107,8 +107,16 @@ pieces left. It is updated incrementally as the search makes and unmakes
 moves. It learns from positions of Arbiter's own games, labelled with the
 search's score (75%) and the game's result (25%). A **residual** network adds
 a learned correction to the hand-written classical evaluation instead of
-replacing it, which needs far less data. Details and measurements are in
-[docs/TRAINING.md](docs/TRAINING.md).
+replacing it, which needs far less data.
+
+The classical evaluation learns from the same games. Its 1,127 weights
+(material, piece-square tables, pawn structure, mobility, king safety,
+threats and more) are fitted to 400,000 self-play positions with
+`npm run tune`. In games against the previous version this gained about 87
+Elo for the fitted weights, then about 62 and 70 more for two rounds of new
+terms. There is no built-in network yet: on the positions generated so far, a
+network is less accurate than the fitted classical evaluation. Details and
+measurements are in [docs/TRAINING.md](docs/TRAINING.md).
 
 ## Strength and the 3000+ Elo goal
 
@@ -139,7 +147,7 @@ Use the included UCI match runner to gather external evidence:
 
 ```sh
 npm run match -- --opponent /path/to/stockfish --games 200 --movetime 1000 \
-  --model .arbiter-training/champion.json --out match-results.json
+  --model .arbiter-training/network.json --out match-results.json
 ```
 
 An optional `--opponent-elo 3000` sets the opponent's advertised

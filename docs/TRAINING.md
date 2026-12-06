@@ -3,12 +3,19 @@
 Arbiter can evaluate positions in two ways:
 
 - **Classical**: hand-written rules (material, piece squares, mobility, king
-  safety, pawn structure, passed pawns).
+  safety, threats, pawn structure, passed pawns), with weights fitted to
+  positions from Arbiter's own games.
 - **Network** (NNUE): a neural network trained on positions from Arbiter's own
   games. A network can be **residual**, which means it learns a correction
   that is added to the classical evaluation instead of the whole evaluation.
 
-<!-- BUILT-IN -->
+There is no built-in network yet. On the 400,000 self-play positions
+generated so far, a network is less accurate on held-out games than the
+classical evaluation (see [Results](#results)). So the page and the UCI engine
+use the classical evaluation, with its weights fitted to the same positions
+([Fitting the classical evaluation](#fitting-the-classical-evaluation)). The
+Lab and `npm run train` start from a residual network that plays exactly like
+it.
 
 ## The Lab (in the browser)
 
@@ -70,6 +77,43 @@ network, default `arbiter-nnue.json`), `--out DIR` (default
 session (default 20000), `--pairs N` test-match pairs (default 20),
 `--soft-nodes N` and `--hard-nodes N` per self-play move (default 3000 and
 12000; test games search half as many) and `--seed N`.
+
+## Fitting the classical evaluation
+
+Every weight of the classical evaluation is in the `EVAL_PARAMS` block of
+`arbiter-engine.js`: material, piece-square tables, pawn structure, passed
+pawns, mobility, outposts, rooks, king shelter and king danger, threats and
+safe checks, each with a middlegame and an endgame value. `tools/tune.js`
+fits them to positions from `tools/datagen.js` (Texel tuning):
+
+```bash
+npm run tune -- data/gen1/*.txt --valfile data/val.txt          # report only
+npm run tune -- data/gen1/*.txt --valfile data/val.txt --write  # rewrite the block
+npm run build
+```
+
+Once the game phase is known, the evaluation is linear in its weights. So the
+tool reduces each position to the coefficient of each weight, and fits all
+of them at once by gradient descent. The loss is
+
+```
+(sigmoid(eval / K) - target)^2,   target = 0.75 × sigmoid(score / 400) + 0.25 × result
+```
+
+K is fitted to the current weights first and then held, so the fit changes
+how the terms compare with each other rather than the size of the scores,
+which the search's pruning margins are set for. A small penalty keeps rarely
+seen weights near their current values. The iteration with the lowest loss on
+the validation positions (`--valfile`, or else the last 2% of each file) is
+kept. Before fitting, the tool checks that it reads every position exactly as
+the engine evaluates it (to within rounding). A new evaluation term therefore
+goes in both `evaluateClassical` and the tool's `Tracer`, starting at weight
+0; `test/tune.js` checks the two agree with every weight changed. As with
+networks, only games decide: test the result with `npm run sprt`.
+
+Options: `--iterations N` (default 400), `--lr X` (2), `--lambda X` (0.75),
+`--reg X` (1e-9), `--scale K` (fitted), `--limit N` positions per file and
+`--out FILE` (the weights as JSON).
 
 ## Training a network from scratch
 
@@ -167,4 +211,33 @@ setoption name EvalFile value classical
 setoption name EvalFile value built-in
 ```
 
-<!-- RESULTS -->
+## Results
+
+Loss on 8,564 positions from held-out self-play games, each evaluation at its
+best sigmoid scale (lower is better). The positions came from about 5,000
+games of the classical engine searching 5,000 nodes a move; the networks were
+trained with `--mirror`.
+
+| Evaluation | Positions trained on | Held-out loss |
+|---|---|---|
+| Classical, hand-set weights | | 0.01080 |
+| Network, 128 hidden units | 87,000 | 0.01356 |
+| Network, 128 hidden units | 172,000 | 0.01236 |
+| Network, 128 hidden units | 347,000 | 0.01166 |
+| Residual network, 64 hidden units | 163,000 | 0.01114 |
+| Classical, fitted weights | 400,000 | 0.00989 |
+| Classical, fitted, with threat, safe-check and passed-pawn terms | 433,000 | 0.00915 |
+
+Each doubling of the data took about 0.0007 to 0.0012 off a network's loss.
+So a network needs around a million positions just to match the hand-set
+classical evaluation, and many more to match the fitted one. Fitting the
+classical evaluation's 1,127 weights needs far less data.
+
+Games at a fixed time per move (`tools/sprt.js`: paired openings, Elo with
+its 95% interval):
+
+| Change | Against | Time a move | Pairs | Elo |
+|---|---|---|---|---|
+| Fitted weights | hand-set weights | 60 ms | 130 | +87 (+49 to +127) |
+| Pawn threats, blocked passed pawns, pawn phalanx, bishop pawns, minor behind pawn; refitted | fitted weights | 60 ms | 80 | +62 (+18 to +108) |
+| Threats by minor pieces and rooks, undefended pieces, safe checks, passed pawns with a free path; refitted | the row above | 60 ms | 80 | +70 (+23 to +121) |

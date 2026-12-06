@@ -22,8 +22,8 @@
    lowest validation loss (the --valfile positions, or else the last 2% of
    each file) is kept.
 
-   Options: --valfile FILE, --iterations N (default 1500), --lr X (default 2),
-   --lambda X (default 0.75), --reg X (default 1e-10), --scale K (default:
+   Options: --valfile FILE, --iterations N (default 400), --lr X (default 2),
+   --lambda X (default 0.75), --reg X (default 1e-9), --scale K (default:
    fitted), --limit N positions per
    file, --out FILE (write the fitted weights as JSON), --write (rewrite
    arbiter-engine.js with the fitted weights, rounded to whole centipawns).
@@ -147,7 +147,8 @@ function Tracer(A, ep) {
     const bd = pos.board;
     const wFiles = new Int8Array(8), bFiles = new Int8Array(8), wRankMax = new Int8Array(8).fill(-1), bRankMin = new Int8Array(8).fill(8);
     const wPawnAtt = new Int8Array(128), bPawnAtt = new Int8Array(128);
-    const wAttacks = new Int8Array(128), bAttacks = new Int8Array(128), pieces = [];   // 1 pawn, 2 minor, 4 rook, 8 queen, 16 king
+    // 1 pawn, 2 knight, 4 rook, 8 queen, 16 king, 32 bishop
+    const wAttacks = new Int8Array(128), bAttacks = new Int8Array(128), pieces = [], passers = [];
     let wBishops = 0, bBishops = 0, wNonPawn = 0, bNonPawn = 0, phase = 0, wLight = 0, bLight = 0;
     for (let sq = 0; sq < 128; sq++) {
       if (sq & 0x88) continue;
@@ -201,6 +202,7 @@ function Tracer(A, ep) {
           const adv = black ? 7 - r : r;
           add(O.passedMg + adv, s); add(O.passedEg + adv, s);
           if (bd[sq + (black ? -16 : 16)]) { add(O.passedBlocked, s); add(O.passedBlocked + 1, s); }
+          else passers.push(sq);
           add(O.passedKing, s * (sqDist(oppKing, sq) - sqDist(black ? bKing : wKing, sq)) * adv);
         }
         if (ownPawnAtt[sq]) { add(O.pawnProtected, s); add(O.pawnProtected + 1, s); }
@@ -223,7 +225,7 @@ function Tracer(A, ep) {
         } else {
           for (const d of BISHOP_OFF) {
             for (let t = sq + d; onBoard(t); t += d) {
-              ownAtt[t] |= 2;
+              ownAtt[t] |= 32;
               const tp = bd[t];
               if (tp && ((tp & BLACK) !== 0) === black) break;
               if (!oppPawnAtt[t]) mob++;
@@ -302,9 +304,40 @@ function Tracer(A, ep) {
       const enemy = black ? wAttacks[sq] : bAttacks[sq];
       if (!enemy) continue;
       if (!(black ? bAttacks[sq] : wAttacks[sq])) { add(O.hangingMg + type, s); add(O.hangingEg + type, s); }
-      if (enemy & 2) { add(O.threatByMinorMg + type, s); add(O.threatByMinorEg + type, s); }
+      if (enemy & 34) { add(O.threatByMinorMg + type, s); add(O.threatByMinorEg + type, s); }
       if (enemy & 4) { add(O.threatByRookMg + type, s); add(O.threatByRookEg + type, s); }
     }
+    for (const sq of passers) {
+      const black = (bd[sq] & BLACK) !== 0;
+      if (black ? wAttacks[sq - 16] : bAttacks[sq + 16]) continue;
+      const adv = black ? 7 - rankOf(sq) : rankOf(sq);
+      add(O.passedFreeMg + adv, black ? -1 : 1); add(O.passedFreeEg + adv, black ? -1 : 1);
+    }
+    // Safe checks: squares an enemy piece attacks, from which it would check
+    // the king, that hold no enemy piece and that the king's side does not
+    // attack. s is the sign for the checking side.
+    const safeChecks = (ksq, enemyColor, enemyAtt, ownAtt, s) => {
+      for (const d of KNIGHT_OFF) {
+        const t = ksq + d;
+        if (!onBoard(t) || !(enemyAtt[t] & 2) || ownAtt[t]) continue;
+        if (bd[t] && (bd[t] & BLACK) === enemyColor) continue;
+        add(O.safeCheckMg + N, s); add(O.safeCheckEg + N, s);
+      }
+      for (const d of KING_OFF) {
+        const diagonal = d === -17 || d === -15 || d === 15 || d === 17, bit = diagonal ? 32 : 4, type = diagonal ? B : R;
+        for (let t = ksq + d; onBoard(t); t += d) {
+          const p = bd[t];
+          if (p && (p & BLACK) === enemyColor) break;
+          if (!ownAtt[t]) {
+            if (enemyAtt[t] & bit) { add(O.safeCheckMg + type, s); add(O.safeCheckEg + type, s); }
+            if (enemyAtt[t] & 8) { add(O.safeCheckMg + Q, s); add(O.safeCheckEg + Q, s); }
+          }
+          if (p) break;
+        }
+      }
+    };
+    safeChecks(wKing, BLACK, bAttacks, wAttacks, -1);
+    safeChecks(bKing, WHITE, wAttacks, bAttacks, 1);
     if (wBishops >= 2) { add(O.bishopPair, 1); add(O.bishopPair + 1, 1); }
     if (bBishops >= 2) { add(O.bishopPair, -1); add(O.bishopPair + 1, -1); }
     if (bNonPawn >= 900) add(O.kingDanger + Math.min(79, bAttack), -1);
@@ -339,7 +372,7 @@ function Tracer(A, ep) {
 /* ---------- fitting ---------- */
 
 function parse(argv) {
-  const opts = { files: [], valfile: null, iterations: 1500, lr: 2, lambda: 0.75, reg: 1e-10, scale: 0, limit: Infinity, out: null, write: false };
+  const opts = { files: [], valfile: null, iterations: 400, lr: 2, lambda: 0.75, reg: 1e-9, scale: 0, limit: Infinity, out: null, write: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help') { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^#!.*\n\/\* ?/, '')); process.exit(0); }

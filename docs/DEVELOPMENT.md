@@ -23,6 +23,7 @@ verification suite. Never edit `index.html` by hand.
 | `training.js` | Portable self-play, NNUE training and test matches (the Lab and `tools/train.js`) |
 | `tools/train.js` | The Lab's training sessions from the command line |
 | `tools/datagen.js` | Self-play training positions on several cores |
+| `tools/tune.js` | Fits the classical evaluation's `EVAL_PARAMS` weights to self-play positions |
 | `tools/nnue/train.c` | Fast multi-threaded NNUE trainer (C, OpenMP) |
 | `tools/nnue/pack.js`, `tools/nnue/annotate.js` | Trainer output to JSON; classical scores for residual training |
 | `arbiter-nnue.json` | The built-in network, when there is one (embedded in the page) |
@@ -144,6 +145,10 @@ matches use so results do not depend on the machine's speed.
   colour symmetry, incremental updates against fresh evaluation, residual
   networks, the Lab's worker source, self-play, trainer and engine agreeing
   on the loss, test matches and the rating rule.
+- `test/tune.js`: the `EVAL_PARAMS` block round-trips; the tuner reads
+  positions exactly as `evaluateClassical` scores them, with the shipped
+  weights and with every weight changed; a short fit writes whole-centipawn
+  weights.
 - `test/match.js`: fake UCI process integration, model loading, pairing, legal
   moves, malformed responses, timeouts, cleanup and JSON/PGN output.
 - `test/sprt.js`: pentanomial statistics, decisions and a short real run.

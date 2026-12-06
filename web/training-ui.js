@@ -1,153 +1,291 @@
-/* Self-play lab. Embedded by tools/sync-browser.js for offline use. */
+/* Engine lab: train Arbiter's neural network in this browser.
+ * Embedded by tools/sync-browser.js. The work runs in a Web Worker built from
+ * ChessCore and LearningCore (training.js), so the board stays usable.
+ *
+ * A session plays Arbiter against itself with the current network and learns
+ * from every game. When the session finishes, or Stop is pressed, the new
+ * network plays a test match against the current one. If it scores at least
+ * half the points it becomes the network Arbiter plays and analyses with, and
+ * its estimated rating moves by the match result. Everything is saved in this
+ * browser. */
 (function () {
   'use strict';
-  var E = self.ChessAPI;
-  var storageKey = 'arbiter.learning.v1';
-  var state = { format: 'arbiter-training', version: 1, generation: 0, champion: null, replay: null };
-  var trainingWorker = null;
-  var lastCandidate = null;
-  var storageWarning = '';
+  var STORAGE = 'arbiter.lab.v2', OLD_STORAGE = 'arbiter.learning.v1';
+  var SESSION_POSITIONS = 20000, REPLAY_LIMIT = 10000, MIN_POSITIONS = 600;
+  var builtIn = self.ArbiterNet || null;
+  var builtInRating = builtIn && builtIn.metadata && typeof builtIn.metadata.rating === 'number' ? builtIn.metadata.rating : 2500;
+  var state = fresh(), worker = null, finishing = false, lastProgress = null;
+
+  function fresh() { return { version: 2, model: null, rating: builtInRating, generation: 0, positions: 0, sessions: [], replay: [] }; }
+  function currentModel() { return state.model || builtIn; }
+
   var panel = document.createElement('section');
   panel.id = 'learnLab';
-  panel.setAttribute('aria-label', 'Self-training lab');
-  panel.innerHTML = '<p>Arbiter plays itself, learns a neural evaluation, then tests it against its current champion in a sequential match. Only a candidate that passes the test becomes the model every bot uses.</p>' +
+  panel.setAttribute('aria-label', 'Engine lab');
+  panel.innerHTML =
+    '<div class="lab-model"><div class="lab-model-name" id="labName"></div>' +
+    '<div class="lab-stats"><div><b id="labRating"></b><span>Estimated rating</span></div>' +
+    '<div><b id="labGen"></b><span>Sessions kept</span></div><div><b id="labPositions"></b><span>Positions learned here</span></div></div></div>' +
     '<div id="learnStatus" class="lab-status" role="status" aria-live="polite"></div>' +
-    '<div class="actions"><button class="btn primary" id="learnStart">Start training</button><button class="btn" id="learnStop" disabled>Stop</button></div>' +
-    '<div class="section-label">Models</div>' +
-    '<div class="actions"><button class="btn small" id="learnExport">Export checkpoint</button><button class="btn small" id="learnCandidate" disabled>Export candidate</button>' +
-    '<button class="btn small" id="learnImport">Import</button><button class="btn small ghost" id="learnReset">Reset learning</button></div>' +
+    '<div class="progress lab-progress" hidden><i id="labBar"></i></div>' +
+    '<div class="actions"><button class="btn primary" id="learnStart">Start training</button><button class="btn" id="learnStop" disabled>Stop and save</button></div>' +
+    '<div class="section-label">Sessions</div><div id="labHistory" class="lab-history"></div>' +
+    '<div class="section-label">Network</div>' +
+    '<div class="actions"><button class="btn small" id="learnExport">Export network</button>' +
+    '<button class="btn small" id="learnImport">Import</button><button class="btn small ghost" id="learnReset">Reset to built-in</button></div>' +
     '<input id="learnFile" type="file" accept=".json,application/json" hidden>' +
-    '<p class="mode-note">Training runs on this device and uses CPU and battery. Completed generations save locally. Small self-play runs rarely beat the hand-written evaluation; the match test keeps the current champion when they do not.</p>';
+    '<p class="mode-note">Arbiter plays itself with its current network and learns from every game. A session ends after ' +
+    SESSION_POSITIONS.toLocaleString() + ' positions, or when you press Stop. The new network then plays a 40-game match against the current one, and is kept only if it scores more than half the points. ' +
+    'The rating change comes from that match, allowing for luck, so it is an estimate. Training uses CPU and battery, and is saved in this browser only.</p>';
   ((self.ArbiterUI && self.ArbiterUI.labMount) || document.getElementById('labMount') || document.body).appendChild(panel);
   function el(id) { return panel.querySelector('#' + id); }
-  function status(message) { el('learnStatus').textContent = message + (storageWarning ? '\n' + storageWarning : ''); }
-  function progressText(progress) {
-    if (progress.phase === 'selfplay') return 'Self-play game ' + progress.game + '/' + progress.games + ' · ply ' + progress.ply + ' · ' + progress.samples + ' sampled positions';
-    if (progress.phase === 'training') return 'Learning from ' + progress.samples + ' positions · ' + progress.epochs + ' passes';
-    if (progress.phase === 'evaluation') return 'Checking held-out predictions' + (progress.heldout && progress.heldout.mse !== null ? ' · error ' + progress.heldout.mse.toFixed(5) : '');
-    if (progress.phase === 'arena') return 'Candidate match ' + progress.game + '/' + progress.games + ' · ' + (progress.truncated ? 'unfinished at move cap' : progress.result);
-    return progress.reason || 'Saving generation…';
-  }
-  function apply() { self.ArbiterUI.setNetwork(state.champion); }
+
   function save() {
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); storageWarning = ''; }
-    catch (error) { storageWarning = 'Local saving unavailable or full. Export a checkpoint to keep progress.'; }
+    try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; }
+    catch (e) {
+      // Out of room: drop the stored positions first, then try again.
+      state.replay = [];
+      try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; } catch (e2) { return false; }
+    }
   }
-  function validateCheckpoint(value) {
-    if (!value || value.format !== 'arbiter-training' || value.version !== 1 || !Number.isInteger(value.generation) || value.generation < 0 || !('champion' in value)) throw new Error('Unsupported checkpoint');
-    // Validate independently, without replacing the playing model on failure.
+  function apply() {
+    if (self.ArbiterUI && self.ArbiterUI.setNetwork) self.ArbiterUI.setNetwork(currentModel(), state.rating);
+  }
+  function validModel(model) {
     var scope = {};
     ChessCore(scope, { ttBits: 10 });
-    scope.ChessAPI.loadNetwork(value.champion);
-    if (value.replay && value.replay.samples && value.replay.samples.length > 20000) throw new Error('Checkpoint replay exceeds the browser limit of 20,000 positions');
-    return value;
+    scope.ChessAPI.loadNetwork(model);
+    if (!model || model.format !== 'arbiter-nnue') throw new Error('Not an Arbiter network');
+    return model;
   }
   try {
-    var saved = localStorage.getItem(storageKey);
-    if (saved) { state = validateCheckpoint(JSON.parse(saved)); apply(); }
-  } catch (error) { storageWarning = 'Saved learning could not be loaded: ' + error.message; }
-  status('Generation ' + state.generation + ' · ' + (state.champion ? 'neural champion loaded' : 'classical champion') + ' · ready');
-
-  function workerMain() {
-    var A = self.ChessAPI;
-    var learner = LearningCore(A);
-    var current;
-    function next() {
-      try {
-        var result = learner.runGeneration(current.champion, current.replay, {
-          selfPlayGames: 8, arenaGames: 200, moveTime: 10, maxDepth: 3, maxPlies: 240,
-          epochs: 4, learningRate: 0.0001, resultWeight: 0, optimizer: 'adam', batchSize: 32, maxReplay: 5000,
-          gate: 'sprt', gateElo0: 0, gateElo1: 40, seed: 1,
-          generation: current.generation + 1
-        }, function (progress) { self.postMessage({ type: 'progress', progress: progress }); });
-        current = { format: 'arbiter-training', version: 1, generation: current.generation + 1,
-          champion: result.champion, replay: result.replay, report: result.report };
-        self.postMessage({ type: 'generation', state: current, candidate: result.candidate, promoted: result.promoted });
-        setTimeout(next, 20);
-      } catch (error) { self.postMessage({ type: 'error', message: error.message }); }
+    localStorage.removeItem(OLD_STORAGE);   // the old residual lab: superseded by the built-in network
+    var saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
+    if (saved && saved.version === 2) {
+      state = Object.assign(fresh(), saved);
+      if (state.model) validModel(state.model);
     }
-    self.onmessage = function (event) { current = event.data.state; next(); };
+  } catch (error) { state = fresh(); }
+  if (state.model) apply();
+
+  function fmt(n) { return Math.round(n).toLocaleString(); }
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(Math.round(n)); }
+  function renderModel() {
+    var model = currentModel(), meta = (model && model.metadata) || {};
+    el('labName').textContent = !model ? 'Classical evaluation (no network found)'
+      : (state.model ? 'Your network · trained from ' + (meta.base || meta.name || 'the built-in network') : 'Built-in network · ' + (meta.name || 'Arbiter NNUE'));
+    el('labRating').textContent = fmt(state.rating);
+    el('labGen').textContent = String(state.generation);
+    el('labPositions').textContent = fmt(state.positions);
+    var list = el('labHistory');
+    list.innerHTML = '';
+    if (!state.sessions.length) { list.innerHTML = '<div class="lab-empty">No sessions yet.</div>'; return; }
+    state.sessions.slice(-8).reverse().forEach(function (s) {
+      var row = document.createElement('div');
+      row.className = 'lab-session' + (s.kept ? ' kept' : '');
+      var date = new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      var match = s.match ? s.match.wins + '–' + s.match.draws + '–' + s.match.losses + ' · ' + signed(s.match.elo) + ' Elo (±' + s.match.margin + ')' : '';
+      row.innerHTML = '<span class="d"></span><span class="t"></span><span class="m"></span>';
+      row.querySelector('.d').textContent = date;
+      row.querySelector('.t').textContent = (s.kept ? 'Kept · ' : 'Not kept · ') + fmt(s.positions) + ' positions';
+      row.querySelector('.m').textContent = match;
+      list.appendChild(row);
+    });
+  }
+  function status(text, fraction) {
+    el('learnStatus').textContent = text;
+    var bar = panel.querySelector('.lab-progress');
+    bar.hidden = fraction == null;
+    if (fraction != null) el('labBar').style.width = Math.round(Math.max(0, Math.min(1, fraction)) * 100) + '%';
   }
   function controls(running) {
     el('learnStart').disabled = running;
-    el('learnStop').disabled = !running;
+    el('learnStop').disabled = !running || finishing;
     el('learnImport').disabled = running;
     el('learnReset').disabled = running;
   }
+  function idleText() {
+    return currentModel() ? 'Ready. Press Start training to improve the network.' : 'No network is available to train.';
+  }
+  renderModel();
+  status(idleText());
+
+  /* ---------------- worker ---------------- */
+  function workerMain() {
+    var A = self.ChessAPI, MATCH_PAIRS = 20;
+    function make() { var scope = {}; ChessCore(scope, { ttBits: 16 }); return scope.ChessAPI; }
+    var L = LearningCore(A, make);
+    var job = null, stopRequested = false;
+    function post(msg) { self.postMessage(msg); }
+    self.onmessage = function (event) {
+      var d = event.data;
+      if (d.cmd === 'start') start(d);
+      else if (d.cmd === 'stop') stopRequested = true;
+    };
+    function parse(line) {
+      var parts = line.split('|');
+      return { fen: parts[0], score: +parts[1], result: +parts[2] };
+    }
+    function start(d) {
+      A.loadNetwork(d.model);
+      job = { champion: d.model, target: d.target, positions: [], games: 0, learned: 0, loss: null,
+        trainer: L.Trainer(d.model), rng: L.createRNG(d.seed), started: Date.now(), replay: (d.replay || []).map(parse) };
+      setTimeout(loop, 0);
+    }
+    function loop() {
+      if (stopRequested || job.positions.length >= job.target) { finish(); return; }
+      var game = L.selfPlayGame(A, job.rng, { softNodes: 3000, hardNodes: 12000 });
+      job.games++;
+      Array.prototype.push.apply(job.positions, game.positions);
+      // Learn from each new batch of positions as the session goes.
+      if (job.positions.length - job.learned >= 4000) {
+        var chunk = job.positions.slice(job.learned);
+        job.learned = job.positions.length;
+        post({ type: 'progress', phase: 'learning', games: job.games, positions: job.positions.length, target: job.target });
+        var r = job.trainer.train(job.trainer.prepare(chunk), { epochs: 1, learningRate: 0.0002, batchSize: 512, seed: job.games });
+        job.loss = r.loss;
+        // Keep the playing network in step, so later games use what was learned.
+        A.loadNetwork(job.trainer.model());
+      }
+      var seconds = (Date.now() - job.started) / 1000;
+      post({ type: 'progress', phase: 'selfplay', games: job.games, positions: job.positions.length, target: job.target,
+        rate: job.positions.length / Math.max(1, seconds), loss: job.loss });
+      setTimeout(loop, 0);
+    }
+    function finish() {
+      var fresh = job.positions;
+      if (fresh.length < 600) { post({ type: 'done', kept: false, positions: fresh.length, tooFew: true }); return; }
+      // Two more passes over this session's positions and the saved ones
+      // from earlier sessions.
+      var mix = fresh.concat(job.replay);
+      post({ type: 'progress', phase: 'learning', games: job.games, positions: fresh.length, target: job.target });
+      job.trainer.train(job.trainer.prepare(mix), { epochs: 2, learningRate: 0.0002, batchSize: 512, seed: job.games });
+      var candidate = job.trainer.model({ session: Date.now() });
+      post({ type: 'progress', phase: 'testing', games: 0, total: 2 * MATCH_PAIRS });
+      var match = L.playMatch(candidate, job.champion, { pairs: MATCH_PAIRS, softNodes: 1500, hardNodes: 6000, seed: job.games },
+        function (p) { post({ type: 'progress', phase: 'testing', games: p.games, total: p.total, wins: p.wins, draws: p.draws, losses: p.losses }); });
+      post({ type: 'done', candidate: candidate, match: match, kept: match.score > 0.5, positions: fresh.length,
+        lines: fresh.slice(-10000).map(function (p) { return p.fen + '|' + p.score + '|' + p.result; }) });
+    }
+  }
+
+  function progressText(p) {
+    if (p.phase === 'selfplay') return 'Playing itself · game ' + p.games + ' · ' + fmt(p.positions) + ' of ' + fmt(p.target) + ' positions' +
+      (p.rate ? ' · ' + p.rate.toFixed(0) + '/s' : '') + (p.loss != null ? '\nLearning: error ' + p.loss.toFixed(5) : '\nLearning starts after 4,000 positions');
+    if (p.phase === 'learning') return 'Learning from ' + fmt(p.positions) + ' positions…';
+    if (p.phase === 'testing') return 'Testing the new network against the current one · game ' + p.games + ' of ' + p.total +
+      (p.wins != null ? '\nNew network: ' + p.wins + ' wins, ' + p.draws + ' draws, ' + p.losses + ' losses' : '');
+    return '';
+  }
+  function progressFraction(p) {
+    if (p.phase === 'selfplay' || p.phase === 'learning') return p.positions / p.target;
+    if (p.phase === 'testing') return p.total ? p.games / p.total : 0;
+    return null;
+  }
+
   el('learnStart').onclick = function () {
-    if (trainingWorker) return;
+    if (worker || !currentModel()) return;
     var url;
     try {
-      var source = '(' + ChessCore.toString() + ')(undefined, { ttBits: 18 });\n' + LearningCore.toString() + '\n(' + workerMain.toString() + ')();';
+      var source = 'var ChessCore = ' + ChessCore.toString() + ';\nChessCore(undefined, { ttBits: 18 });\n' + LearningCore.toString() + '\n(' + workerMain.toString() + ')();';
       url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-      trainingWorker = new Worker(url);
+      worker = new Worker(url);
       URL.revokeObjectURL(url);
-      controls(true);
-      status('Generation ' + (state.generation + 1) + ' · generating self-play games…');
-      trainingWorker.onmessage = function (event) {
-        var data = event.data;
-        if (data.type === 'progress') {
-          status('Generation ' + (state.generation + 1) + ' · ' + progressText(data.progress));
-        } else if (data.type === 'generation') {
-          state = data.state;
-          lastCandidate = data.candidate;
-          el('learnCandidate').disabled = false;
-          save(); apply();
-          status('Generation ' + state.generation + ' saved · ' + (data.promoted ? 'new champion promoted' : 'champion retained') + '\nNext generation starting…');
-        } else if (data.type === 'error') stop('Training failed: ' + data.message);
-      };
-      trainingWorker.onerror = function (event) { stop('Training failed: ' + (event.message || 'worker unavailable')); };
-      trainingWorker.postMessage({ state: state });
     } catch (error) {
       if (url) URL.revokeObjectURL(url);
-      stop('Training needs browser Web Worker support: ' + error.message);
+      worker = null;
+      status('Training needs Web Worker support in this browser: ' + error.message);
+      return;
     }
+    finishing = false;
+    controls(true);
+    status('Starting…', 0);
+    worker.onmessage = function (event) {
+      var d = event.data;
+      if (d.type === 'progress') { lastProgress = d; if (d.phase === 'testing') { finishing = true; controls(true); } status(progressText(d), progressFraction(d)); }
+      else if (d.type === 'done') done(d);
+    };
+    worker.onerror = function (event) { end(); status('Training stopped with an error: ' + (event.message || 'the worker failed') + '. Nothing was changed.'); };
+    worker.postMessage({ cmd: 'start', model: currentModel(), target: SESSION_POSITIONS, seed: Date.now() >>> 0, replay: state.replay });
   };
-  function stop(message) {
-    if (trainingWorker) trainingWorker.terminate();
-    trainingWorker = null;
+  el('learnStop').onclick = function () {
+    if (!worker || finishing) return;
+    finishing = true;
+    controls(true);
+    worker.postMessage({ cmd: 'stop' });
+    status((lastProgress ? progressText(lastProgress) + '\n' : '') + 'Stopping: finishing this game, then learning and testing…');
+  };
+  function end() {
+    if (worker) worker.terminate();
+    worker = null; finishing = false;
     controls(false);
-    status(message || 'Stopped. Generation ' + state.generation + ' kept; the unfinished generation was discarded.');
   }
-  el('learnStop').onclick = function () { stop(); };
+  function done(d) {
+    end();
+    if (d.tooFew) { status('Stopped after ' + fmt(d.positions) + ' positions. At least ' + fmt(MIN_POSITIONS) + ' are needed to learn anything, so nothing was changed.'); return; }
+    var m = d.match, change = 0;
+    if (d.kept) {
+      // A 40-game match is noisy, so the measured difference is shrunk toward
+      // zero by how uncertain it is (most sessions change the strength by a few
+      // tens of points at most), and capped at 50 points a session.
+      var sd = Math.max(1, m.margin / 1.96), shrink = 30 * 30 / (30 * 30 + sd * sd);
+      change = Math.max(0, Math.min(50, Math.round(m.elo * shrink)));
+      state.model = d.candidate;
+      state.model.metadata = Object.assign({}, state.model.metadata, { base: (builtIn && builtIn.metadata && builtIn.metadata.name) || 'built-in' });
+      state.rating += change;
+      state.generation++;
+    }
+    state.positions += d.positions;
+    state.replay = state.replay.concat(d.lines || []).slice(-REPLAY_LIMIT);
+    state.sessions.push({ date: Date.now(), positions: d.positions, kept: d.kept, match: m, rating: state.rating, change: change });
+    state.sessions = state.sessions.slice(-50);
+    var stored = save();
+    if (d.kept) apply();
+    renderModel();
+    status((d.kept ? 'New network kept. It scored ' + Math.round(m.score * 100) + '% against the previous one (' + m.wins + ' wins, ' + m.draws + ' draws, ' + m.losses + ' losses).\n' +
+      'Estimated rating ' + signed(change) + ' → ' + fmt(state.rating) + '. Arbiter now plays and analyses with it.'
+      : 'The new network scored ' + Math.round(m.score * 100) + '% (' + m.wins + ' wins, ' + m.draws + ' draws, ' + m.losses + ' losses), so the current one was kept.\n' +
+      'The positions from this session are saved and will be used again next time.') +
+      (stored ? '' : '\nThis browser has no room to save the network. Export it to keep it.'));
+  }
+
+  /* ---------------- export, import, reset ---------------- */
   function download(value, name) {
     var url = URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
     var link = document.createElement('a');
     link.href = url; link.download = name; link.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
-  el('learnExport').onclick = function () { download(state, 'arbiter-checkpoint.json'); };
-  el('learnCandidate').onclick = function () { if (lastCandidate) download(lastCandidate, 'arbiter-candidate.json'); };
+  el('learnExport').onclick = function () {
+    var model = currentModel();
+    if (!model) return;
+    var copy = JSON.parse(JSON.stringify(model));
+    copy.metadata = Object.assign({}, copy.metadata, { rating: state.rating });
+    download(copy, 'arbiter-network.json');
+  };
   el('learnImport').onclick = function () { el('learnFile').click(); };
   el('learnFile').onchange = function () {
     var file = this.files[0];
     this.value = '';
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) { status('Import failed: file exceeds 20 MB'); return; }
+    if (file.size > 20 * 1024 * 1024) { status('Import failed: the file is larger than 20 MB.'); return; }
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        var value = JSON.parse(reader.result);
-        if (value && value.format === 'arbiter-training') state = validateCheckpoint(value);
-        else {
-          // Preserve the existing model if validation throws.
-          var scope = {}; ChessCore(scope, { ttBits: 10 }); scope.ChessAPI.loadNetwork(value);
-          state = { format: 'arbiter-training', version: 1, generation: 0, champion: scope.ChessAPI.exportNetwork(), replay: null };
-        }
-        lastCandidate = null;
-        el('learnCandidate').disabled = true;
-        save(); apply();
-        status('Imported generation ' + state.generation + '. Imported models are user-selected and have not passed this device’s arena.');
+        var model = validModel(JSON.parse(reader.result));
+        state.model = model;
+        if (model.metadata && typeof model.metadata.rating === 'number') state.rating = model.metadata.rating;
+        save(); apply(); renderModel();
+        status('Imported network loaded. Arbiter now plays and analyses with it.');
       } catch (error) { status('Import failed: ' + error.message); }
     };
-    reader.onerror = function () { status('Import failed: file could not be read'); };
+    reader.onerror = function () { status('Import failed: the file could not be read.'); };
     reader.readAsText(file);
   };
   el('learnReset').onclick = function () {
-    state = { format: 'arbiter-training', version: 1, generation: 0, champion: null, replay: null };
-    lastCandidate = null;
-    el('learnCandidate').disabled = true;
-    save(); apply();
-    status('Learning reset. Classical champion restored.');
+    if (!confirm('Go back to the built-in network? Networks trained in this browser will be deleted.')) return;
+    state = fresh();
+    save(); apply(); renderModel();
+    status('Back to the built-in network.');
   };
 })();

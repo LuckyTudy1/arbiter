@@ -1,98 +1,110 @@
 #!/usr/bin/env node
+/* Train Arbiter's network by self-play, as the browser Lab does.
+
+     npm run train
+     npm run train -- --sessions 10 --out .arbiter-training
+
+   Each session plays Arbiter against itself with the current network, learns
+   from the games, then plays a test match against the current network. The
+   new network is kept only if it scores more than half the points; its
+   estimated rating moves by the match result, shrunk to allow for luck.
+
+   Options: --net FILE (the network to start from; default arbiter-nnue.json),
+   --out DIR (default .arbiter-training), --sessions N (default 1),
+   --positions N per session (default 20000), --pairs N test-match pairs
+   (default 20), --soft-nodes N and --hard-nodes N per self-play move
+   (default 3000 and 12000; test games search half as many), --seed N.
+
+   The current network is OUT/network.json and the history OUT/state.json; a
+   run continues from them. For large runs, generate data with
+   tools/datagen.js and train with tools/nnue/train.c instead (docs/TRAINING.md). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const E = require('../arbiter-engine.js');
+const A = require('../arbiter-engine.js');
 const LearningCore = require('../training.js');
 
 function parse(argv) {
-  const values = { generations: 1, games: 8, 'arena-games': 400, movetime: 10, depth: 3,
-    'max-plies': 240, epochs: 4, 'learning-rate': 0.0001, 'batch-size': 32, optimizer: 'adam',
-    'result-weight': 0, 'weight-decay': 0,
-    'replay-size': 20000, gate: 'sprt', 'gate-elo0': 0, 'gate-elo1': 15, seed: 1, output: '.arbiter-training' };
-  const text = ['output', 'resume', 'optimizer', 'gate'];
-  const switches = new Set(['continuous', 'help']);
+  const opts = { net: path.join(__dirname, '..', 'arbiter-nnue.json'), out: '.arbiter-training', sessions: 1, positions: 20000,
+    pairs: 20, softNodes: 3000, hardNodes: 12000, seed: Date.now() >>> 0 };
+  const names = { '--net': 'net', '--out': 'out', '--sessions': 'sessions', '--positions': 'positions', '--pairs': 'pairs',
+    '--soft-nodes': 'softNodes', '--hard-nodes': 'hardNodes', '--seed': 'seed' };
   for (let i = 0; i < argv.length; i++) {
-    const key = argv[i].replace(/^--/, '');
-    if (!argv[i].startsWith('--') || (!(key in values) && !switches.has(key) && key !== 'resume')) throw new Error('Unknown argument: ' + argv[i]);
-    if (switches.has(key)) { values[key] = true; continue; }
+    if (argv[i] === '--help') { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^#!.*\n\/\* ?/, '')); process.exit(0); }
+    const key = names[argv[i]];
+    if (!key) throw new Error('Unknown option ' + argv[i]);
     const value = argv[++i];
-    if (!value || value.startsWith('--')) throw new Error('Missing value for --' + key);
-    values[key] = text.includes(key) ? value : Number(value);
+    if (value === undefined) throw new Error('Missing value for ' + argv[i - 1]);
+    if (key === 'net' || key === 'out') opts[key] = value;
+    else {
+      opts[key] = Number(value);
+      if (!Number.isInteger(opts[key]) || opts[key] < (key === 'seed' ? 0 : 1)) throw new Error('Invalid ' + argv[i - 1]);
+    }
   }
-  for (const [key, val] of Object.entries(values)) {
-    const signed = key === 'gate-elo0' || key === 'gate-elo1';
-    const zeroAllowed = ['seed', 'result-weight', 'weight-decay'].includes(key);
-    const fractional = ['learning-rate', 'gate-elo0', 'gate-elo1', 'result-weight', 'weight-decay'].includes(key);
-    if (typeof val === 'number' && (!Number.isFinite(val) || (signed ? false : zeroAllowed ? val < 0 : val <= 0) ||
-      (!fractional && !Number.isInteger(val)))) throw new Error('Invalid --' + key);
-  }
-  if (!['adam', 'sgd'].includes(values.optimizer)) throw new Error('--optimizer must be adam or sgd');
-  if (!['sprt', 'hoeffding'].includes(values.gate)) throw new Error('--gate must be sprt or hoeffding');
-  if (!(values['gate-elo1'] > values['gate-elo0'])) throw new Error('--gate-elo1 must exceed --gate-elo0');
-  if (values['arena-games'] % 2) throw new Error('--arena-games must be even for paired colours');
-  if (values['result-weight'] > 1) throw new Error('--result-weight must be between 0 and 1');
-  if (values['weight-decay'] >= 1) throw new Error('--weight-decay must be below 1');
-  return values;
+  return opts;
 }
-function atomicJSON(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file + '.tmp', JSON.stringify(data) + '\n');
+
+function writeJSON(file, value) {
+  fs.writeFileSync(file + '.tmp', JSON.stringify(value) + '\n');
   fs.renameSync(file + '.tmp', file);
 }
-async function main(argv) {
-  const args = parse(argv);
-  if (args.help) {
-    console.log('Usage: npm run train -- [--generations 1 | --continuous] [--output .arbiter-training]\n' +
-      '  --games 8 --arena-games 400 --movetime 10 --depth 3 --max-plies 240\n' +
-      '  --epochs 4 --optimizer adam --learning-rate 0.0001 --batch-size 32 --replay-size 20000 --seed 1\n' +
-      '  --result-weight 0 --weight-decay 0   (blend game results into labels; L2 decay)\n' +
-      '  --gate sprt --gate-elo0 0 --gate-elo1 15   (or --gate hoeffding)\n' +
-      '  --resume path/to/checkpoint.json\n' +
-      'Existing output/checkpoint.json resumes automatically. --arena-games is the most games the\n' +
-      'sequential gate may play; it stops as soon as the test decides. A training run does not\n' +
-      'establish an absolute Elo rating.');
-    return;
-  }
-  const directory = path.resolve(args.output);
-  const checkpoint = path.resolve(args.resume || path.join(directory, 'checkpoint.json'));
-  let state = { format: 'arbiter-training', version: 1, generation: 0, champion: null, replay: null };
-  if (fs.existsSync(checkpoint)) {
-    state = JSON.parse(fs.readFileSync(checkpoint, 'utf8'));
-    if (state.format !== 'arbiter-training' || state.version !== 1 || !Number.isInteger(state.generation) || state.generation < 0) throw new Error('Unsupported training checkpoint');
-    E.loadNetwork(state.champion);
-    console.log('Resuming generation ' + (state.generation + 1) + ' from ' + checkpoint);
-  } else if (args.resume) throw new Error('Resume checkpoint does not exist: ' + checkpoint);
-  const savedOptions = state.options || (state.report && state.report.options) || {};
-  const optionNames = { games: 'selfPlayGames', 'arena-games': 'arenaGames', movetime: 'moveTime',
-    depth: 'maxDepth', 'max-plies': 'maxPlies', epochs: 'epochs',
-    'learning-rate': 'learningRate', 'replay-size': 'maxReplay', seed: 'seed', optimizer: 'optimizer',
-    'batch-size': 'batchSize', gate: 'gate', 'gate-elo0': 'gateElo0', 'gate-elo1': 'gateElo1',
-    'result-weight': 'resultWeight', 'weight-decay': 'weightDecay' };
-  for (const [flag, name] of Object.entries(optionNames)) {
-    if (!argv.includes('--' + flag) && savedOptions[name] !== undefined) args[flag] = savedOptions[name];
-  }
-  const trainer = LearningCore(E);
-  for (let run = 0; args.continuous || run < args.generations; run++) {
-    const opts = { selfPlayGames: args.games, arenaGames: args['arena-games'], moveTime: args.movetime,
-      maxDepth: args.depth, maxPlies: args['max-plies'], epochs: args.epochs,
-      learningRate: args['learning-rate'], maxReplay: args['replay-size'], optimizer: args.optimizer,
-      batchSize: args['batch-size'], gate: args.gate, gateElo0: args['gate-elo0'], gateElo1: args['gate-elo1'],
-      resultWeight: args['result-weight'], weightDecay: args['weight-decay'],
-      seed: args.seed, generation: state.generation + 1 };
-    const result = trainer.runGeneration(state.champion, state.replay, opts, progress => {
-      console.log(JSON.stringify(progress));
-    });
-    state = { format: 'arbiter-training', version: 1, generation: result.report.generation,
-      champion: result.champion, replay: result.replay, report: result.report, options: opts };
-    // Publish supporting artifacts before the checkpoint that commits this generation.
-    atomicJSON(path.join(directory, 'candidate.json'), result.candidate);
-    atomicJSON(path.join(directory, 'champion.json'), result.champion);
-    atomicJSON(path.join(directory, 'reports', 'generation-' + state.generation + '.json'), result.report);
-    atomicJSON(path.join(directory, 'checkpoint.json'), state);
-    console.log('Generation ' + state.generation + ': ' + (result.promoted ? 'candidate promoted' : 'champion retained') + '. Saved ' + path.join(directory, 'checkpoint.json'));
-    await new Promise(resolve => setImmediate(resolve));
+
+// Rating change for a kept network: the match result shrunk toward zero by
+// its uncertainty, at most 50 points (the same rule as the browser Lab).
+function ratingChange(match) {
+  const sd = Math.max(1, match.margin / 1.96), shrink = 900 / (900 + sd * sd);
+  return Math.max(0, Math.min(50, Math.round(match.elo * shrink)));
+}
+
+function main() {
+  const opts = parse(process.argv.slice(2));
+  fs.mkdirSync(opts.out, { recursive: true });
+  const netFile = path.join(opts.out, 'network.json'), stateFile = path.join(opts.out, 'state.json');
+  let state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : null;
+  let model = JSON.parse(fs.readFileSync(fs.existsSync(netFile) ? netFile : opts.net, 'utf8'));
+  A.decodeNnue(model);   // throws unless it is an Arbiter network
+  if (!state) state = { version: 2, rating: (model.metadata && model.metadata.rating) || 2500, generation: 0, sessions: [] };
+  console.log('Starting from ' + (fs.existsSync(netFile) ? netFile : opts.net) + ', estimated rating ' + state.rating);
+
+  const engine = A.createEngine({ ttBits: 18 });
+  const L = LearningCore(engine, () => A.createEngine({ ttBits: 16 }));
+  for (let session = 0; session < opts.sessions; session++) {
+    const rng = L.createRNG(opts.seed + session * 7919), trainer = L.Trainer(model), positions = [];
+    const started = Date.now();
+    let games = 0, learned = 0;
+    engine.loadNetwork(model);
+    while (positions.length < opts.positions) {
+      const game = L.selfPlayGame(engine, rng, { softNodes: opts.softNodes, hardNodes: opts.hardNodes });
+      games++;
+      positions.push(...game.positions);
+      if (positions.length - learned >= 4000) {
+        const r = trainer.train(trainer.prepare(positions.slice(learned)), { epochs: 1, learningRate: 0.0002, batchSize: 512, seed: games });
+        learned = positions.length;
+        engine.loadNetwork(trainer.model());
+        process.stdout.write(`\rsession ${state.generation + 1}: ${games} games, ${positions.length} positions, error ${r.loss.toFixed(5)}   `);
+      }
+    }
+    trainer.train(trainer.prepare(positions), { epochs: 2, learningRate: 0.0002, batchSize: 512, seed: games });
+    const candidate = trainer.model({ session: Date.now() });
+    process.stdout.write(`\nself-play took ${((Date.now() - started) / 60000).toFixed(1)} min; testing...\n`);
+    const match = L.playMatch(candidate, model, { pairs: opts.pairs, softNodes: Math.ceil(opts.softNodes / 2), hardNodes: Math.ceil(opts.hardNodes / 2), seed: opts.seed + session },
+      p => process.stdout.write(`\r  game ${p.games}/${p.total}: +${p.wins} =${p.draws} -${p.losses}   `));
+    const kept = match.score > 0.5, change = kept ? ratingChange(match) : 0;
+    console.log(`\n  score ${(match.score * 100).toFixed(1)}%, ${match.elo >= 0 ? '+' : ''}${match.elo} ±${match.margin} Elo: ` +
+      (kept ? `kept, rating +${change}` : 'not kept'));
+    if (kept) {
+      model = candidate;
+      state.rating += change;
+      state.generation++;
+      model.metadata = Object.assign({}, model.metadata, { rating: state.rating });
+      writeJSON(netFile, model);
+    }
+    state.sessions.push({ date: new Date().toISOString(), positions: positions.length, games, kept, match, rating: state.rating });
+    writeJSON(stateFile, state);
   }
 }
-if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { main, parse, atomicJSON };
+
+if (require.main === module) {
+  try { main(); } catch (error) { console.error(error.message); process.exit(1); }
+}
+module.exports = { parse, ratingChange };

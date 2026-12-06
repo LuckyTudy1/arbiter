@@ -5,8 +5,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const E = require('../arbiter-engine.js');
-const { parse, atomicJSON } = require('../tools/train.js');
-const LearningCore = require('../training.js');
+const { parse } = require('../tools/train.js');
 const mate = new E.Position('7k/8/5KQ1/8/8/8/8/8 w - - 99 1');
 let result = E.think(mate, { maxDepth: 2, moveTime: 500 });
 assert.strictEqual(E.toSAN(mate, result.best), 'Qg7#', 'checkmate takes precedence over fifty-move draw');
@@ -23,24 +22,21 @@ const isolated = E.createEngine();
 isolated.loadNetwork(isolated.createNetwork({hidden:2}));
 assert.strictEqual(E.networkInfo().loaded, false);
 assert.strictEqual(isolated.networkInfo().loaded, true);
-assert.throws(() => parse(['--arena-games','3']));
-assert.throws(() => parse(['--epochs','NaN']));
+assert.throws(() => parse(['--sessions','0']));
+assert.throws(() => parse(['--positions','NaN']));
+assert.throws(() => parse(['--games','2']));
 assert.strictEqual(parse(['--seed','0']).seed,0);
-assert.strictEqual(parse([])['learning-rate'],0.0001);
-assert.strictEqual(parse(['--result-weight','0.25'])['result-weight'],0.25);
-assert.strictEqual(parse(['--weight-decay','0'])['weight-decay'],0);
-assert.throws(() => parse(['--result-weight','1.5']));
-assert.throws(() => parse(['--weight-decay','1']));
-assert.throws(() => parse(['--weight-decay','-0.1']));
+assert.strictEqual(parse([]).positions,20000);
+assert.strictEqual(parse(['--out','x']).out,'x');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arbiter-platform-'));
 try {
   const modelPath = path.join(dir, 'model with spaces.json');
-  atomicJSON(modelPath, isolated.exportNetwork());
+  fs.writeFileSync(modelPath, JSON.stringify(isolated.exportNetwork()));
   const uci = spawnSync(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')], {
     input: 'uci\nsetoption name EvalFile value ' + modelPath + '\nisready\nposition startpos\ngo depth 1\nsetoption name EvalFile value <none>\nquit\n', encoding: 'utf8', timeout: 10000
   });
   assert.strictEqual(uci.status, 0, uci.stderr);
-  assert(uci.stdout.includes('option name EvalFile'));
+  assert(uci.stdout.includes('option name EvalFile type string default built-in'));
   assert(uci.stdout.includes('info string evaluation loaded ' + modelPath));
   assert(uci.stdout.includes('readyok'));
   assert(/bestmove [a-h][1-8][a-h][1-8]/.test(uci.stdout));
@@ -79,24 +75,23 @@ try {
     assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
     console.log('ok platform: go ponder and ponderhit');
   });
-  const output = path.join(dir, 'learning');
+  // The training CLI: a session, then a second run continuing from the saved state.
+  const H = 8, tiny = E.makeNnue({ hidden: H, buckets: 2, inputWeights: Float32Array.from({ length: 768 * H }, (_, i) => Math.sin(i) * 0.1),
+    hiddenBias: new Float32Array(H).fill(0.1), outputWeights: Float32Array.from({ length: 4 * H }, (_, i) => Math.cos(i) * 0.2), outputBias: [0, 0] });
+  const tinyPath = path.join(dir, 'tiny.json'), output = path.join(dir, 'learning');
+  fs.writeFileSync(tinyPath, JSON.stringify(tiny));
   const cliPath = path.resolve(__dirname, '../tools/train.js');
-  const args = [cliPath,'--output',output,'--games','2','--arena-games','2','--depth','1','--movetime','2','--max-plies','12','--epochs','1'];
-  for (let generation = 1; generation <= 2; generation++) {
-    const cli = spawnSync(process.execPath, args, { encoding:'utf8', timeout:30000 });
-    assert.strictEqual(cli.status,0,cli.stderr + cli.stdout);
-    const checkpoint = JSON.parse(fs.readFileSync(path.join(output,'checkpoint.json')));
-    assert.strictEqual(checkpoint.generation,generation);
-    assert.strictEqual(checkpoint.champion,null,'smoke arenas cannot promote');
-    assert(fs.existsSync(path.join(output,'candidate.json')));
-    assert(fs.existsSync(path.join(output,'reports','generation-'+generation+'.json')));
+  const args = [cliPath, '--net', tinyPath, '--out', output, '--positions', '200', '--pairs', '1', '--soft-nodes', '200', '--hard-nodes', '800', '--seed', '3'];
+  for (let run = 1; run <= 2; run++) {
+    const cli = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60000 });
+    assert.strictEqual(cli.status, 0, cli.stderr + cli.stdout);
+    const state = JSON.parse(fs.readFileSync(path.join(output, 'state.json')));
+    assert.strictEqual(state.sessions.length, run);
+    assert(state.sessions[run - 1].positions >= 200);
+    assert.strictEqual(state.sessions[run - 1].match.games, 2);
+    assert.strictEqual(fs.existsSync(path.join(output, 'network.json')), state.generation > 0);
   }
-  const resume = spawnSync(process.execPath,[cliPath,'--output',output],{encoding:'utf8',timeout:30000});
-  assert.strictEqual(resume.status,0,resume.stderr);
-  const resumed = JSON.parse(fs.readFileSync(path.join(output,'checkpoint.json')));
-  assert.strictEqual(resumed.generation,3);
-  assert.strictEqual(resumed.options.selfPlayGames,2);
-  assert.strictEqual(resumed.options.maxDepth,1);
-  assert.strictEqual(resumed.options.moveTime,2);
+  const bad = spawnSync(process.execPath, [cliPath, '--net', modelPath, '--out', path.join(dir, 'bad')], { encoding: 'utf8', timeout: 10000 });
+  assert.notStrictEqual(bad.status, 0, 'the CLI trains NNUE networks only');
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }
-console.log('ok platform: mate labels, isolated engines, UCI model loading, CLI checkpoints and resume');
+console.log('ok platform: mate labels, isolated engines, UCI model loading, training CLI sessions and resume');

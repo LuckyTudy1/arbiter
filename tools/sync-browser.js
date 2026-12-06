@@ -14,7 +14,10 @@ const learning = require('../training.js').toString();
 // The page's own engine only validates moves and acts as a fallback; workers search.
 const engineBlock = core + '\n\n' + learning + '\n\nChessCore(undefined, { ttBits: 16 });';
 const appFiles = ['web/config.js', 'web/pieces.js', 'web/coach.js', 'web/accounts.js', 'web/engine-client.js', 'web/app.js', 'web/training-ui.js'];
-const appBlock = appFiles.map(file => '/* ---- ' + file + ' ---- */\n' + read(file)).join('\n');
+// The built-in network, when present, is loaded by web/app.js as self.ArbiterNet.
+const netFile = path.join(root, 'arbiter-nnue.json');
+const netBlock = fs.existsSync(netFile) ? '/* ---- arbiter-nnue.json ---- */\nself.ArbiterNet = ' + JSON.stringify(JSON.parse(fs.readFileSync(netFile, 'utf8'))) + ';\n' : '';
+const appBlock = netBlock + appFiles.map(file => '/* ---- ' + file + ' ---- */\n' + read(file)).join('\n');
 const style = read('web/app.css');
 
 for (const [name, text] of [['engine', engineBlock], ['app', appBlock]])

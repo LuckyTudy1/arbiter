@@ -454,7 +454,7 @@
       onFallback: function () { toast('Engine running on the main thread'); }
     });
   }
-  var botEngine = makeEngine(20), analysisEngine = makeEngine(20);
+  var botEngine = makeEngine(20), analysisEngine = makeEngine(20), liveEngine = makeEngine(21);
   // Analysis jobs run one at a time in order; each job checks it is still wanted.
   var analysisChain = Promise.resolve();
   function analyse(request, isWanted) {
@@ -465,12 +465,24 @@
     analysisChain = job.catch(function () { return null; });
     return job;
   }
-  function setNetwork(model) {
-    API.loadNetwork(model);
-    botEngine.setModel(model);
-    analysisEngine.setModel(model);
+  // The neural network: the built-in one (arbiter-nnue.json, embedded by
+  // tools/sync-browser.js as self.ArbiterNet) or one trained
+  // in the Lab. Analysis, review, hints and the full-strength Arbiter bot use
+  // it; the other bots keep the classical evaluation their ratings were set
+  // with. The Arbiter bot's rating follows the network's estimated rating.
+  var currentNet = null;
+  function setNetwork(model, rating) {
+    try { API.loadNetwork(model || null); } catch (e) { model = null; API.loadNetwork(null); }
+    currentNet = model || null;
+    analysisEngine.setModel(currentNet);
+    liveEngine.setModel(currentNet);
+    var top = C.botById('arbiter');
+    if (top && typeof rating === 'number' && isFinite(rating)) top.rating = Math.round(rating / 25) * 25;
+    if (typeof renderPanel === 'function' && currentView === 'play' && !game) renderPanel();
   }
+  function botModel(bot) { return bot && bot.id === 'arbiter' ? currentNet : null; }
   self.ArbiterUI = { setNetwork: setNetwork };
+  if (self.ArbiterNet) setNetwork(self.ArbiterNet, self.ArbiterNet.metadata && self.ArbiterNet.metadata.rating);
 
   /* ============================== state ============================== */
   var board = new Board($('board'));
@@ -719,6 +731,7 @@
     if (!bot || botEngine.busy()) return;
     setThinking(true);
     var cfg = Object.assign({}, bot.cfg);
+    if (botEngine.model !== botModel(bot)) botEngine.setModel(botModel(bot));
     if (g.clock) cfg.time = C.engineBudget(remaining(other(g.human)), g.clock.inc / 1000, bot.cfg.time);
     var started = Date.now(), minDelay = g.clock ? 120 : 350 + Math.random() * 450;
     botEngine.search({ fen: g.startFen, moves: g.moves.slice(), cfg: cfg }).then(function (res) {
@@ -744,6 +757,7 @@
     clearTimeout(botTimer);
     botEngine.cancel();
     analysisEngine.cancel();
+    liveEngine.cancel(); liveRun++;
     analysisChain = Promise.resolve();
     reviewRun++;
     setThinking(false);
@@ -944,19 +958,48 @@
   }
 
   /* =========================== analysis mode ========================= */
+  // The analysis board keeps searching the position on view for LIVE_TIME,
+  // showing each deeper result as it arrives, like an infinite analysis. It
+  // has its own engine, so moving to another position stops it at once.
+  var LIVE_TIME = 20000, liveRun = 0, liveJob = null, livePartial = new WeakMap();
+  function showAnalysis(g, ply, e) {
+    var side = sideOf(g.fens[ply]);
+    setEvalBar(whiteScore(e.score, side));
+    var p = buildPosition(g.startFen, g.moves.slice(0, ply)), sans = [];
+    (e.pv || []).slice(0, 8).forEach(function (u) { var m = findMove(p, u); if (m) { sans.push(API.toSAN(p, m)); p.makeMove(m); } });
+    renderEngineLine(fmtScore(whiteScore(e.score, side)) + '|' + sans.join(' ') + '|' + e.depth);
+    var best = e.best || (e.pv && e.pv[0]);
+    if (best) board.setEngineArrows([{ from: indexOfAlg(best.slice(0, 2)), to: indexOfAlg(best.slice(2, 4)), color: 'rgba(129,182,76,.85)' }]);
+  }
   function analysePly(ply) {
     var g = game;
     if (!g || g.mode !== 'analysis') return;
-    renderEngineLine('…');
-    // Skip positions the user has already moved past.
-    evalAt(g, ply, 1500, function () { return view === ply; }).then(function (e) {
-      if (!e || game !== g || view !== ply) return;
-      var side = sideOf(g.fens[ply]);
-      setEvalBar(whiteScore(e.score, side));
-      var p = buildPosition(g.startFen, g.moves.slice(0, ply)), sans = [];
-      (e.pv || []).slice(0, 8).forEach(function (u) { var m = findMove(p, u); if (m) { sans.push(API.toSAN(p, m)); p.makeMove(m); } });
-      renderEngineLine(fmtScore(whiteScore(e.score, side)) + '|' + sans.join(' ') + '|' + e.depth);
-      if (e.best) board.setEngineArrows([{ from: indexOfAlg(e.best.slice(0, 2)), to: indexOfAlg(e.best.slice(2, 4)), color: 'rgba(129,182,76,.85)' }]);
+    // Already analysing this position (a move both changes the turn and the view).
+    if (liveJob && liveJob.g === g && liveJob.ply === ply && liveJob.fen === g.fens[ply] && liveJob.run === liveRun && liveEngine.busy()) return;
+    var run = ++liveRun, fen = g.fens[ply], cached = g.evals[ply];
+    if (liveEngine.busy()) liveEngine.cancel();
+    liveJob = { g: g, ply: ply, fen: fen, run: run };
+    // The deepest line found so far, from a finished search or an
+    // interrupted one, is shown until the new search goes deeper.
+    var partials = livePartial.get(g) || {};
+    livePartial.set(g, partials);
+    var partial = partials[ply] && partials[ply].fen === fen ? partials[ply] : null;
+    if (partial && (!cached || partial.depth > cached.depth)) cached = partial;
+    if (cached) showAnalysis(g, ply, cached); else renderEngineLine('…');
+    if (cached && cached.time >= LIVE_TIME) return;
+    var shownDepth = cached ? cached.depth : 0;
+    function wanted() { return run === liveRun && game === g && view === ply && g.fens[ply] === fen; }
+    liveEngine.search({ fen: g.startFen, moves: g.moves.slice(0, ply), depth: 64, time: LIVE_TIME }, function (info) {
+      if (!wanted() || info.depth < shownDepth || !info.pv || !info.pv.length) return;
+      shownDepth = info.depth;
+      partials[ply] = { fen: fen, score: info.score, pv: info.pv, depth: info.depth, time: 0 };
+      showAnalysis(g, ply, partials[ply]);
+    }).then(function (res) {
+      if (game !== g || g.fens[ply] !== fen) return;
+      var entry = { score: res.score, best: res.best, list: res.list, pv: res.pv, depth: res.depth, time: LIVE_TIME };
+      if (!g.evals[ply] || entry.depth >= g.evals[ply].depth) g.evals[ply] = entry;
+      delete partials[ply];
+      if (wanted()) showAnalysis(g, ply, g.evals[ply]);
     });
   }
   var lastEngineLine = '…';

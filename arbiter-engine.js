@@ -81,6 +81,7 @@ function ChessCore(scope, config) {
     this.half = 0;
     this.full = 1;
     this.kings = [-1, -1];
+    this.pieces = 0;      // pieces on the board, kings included
     this.hash = 0;
     this.hash2 = 0;
     this.history = [];
@@ -92,6 +93,7 @@ function ChessCore(scope, config) {
 
   Position.prototype.setFen = function (fen) {
     this.board.fill(0);
+    this.pieces = 0;
     var parts = fen.trim().split(/\s+/);
     var rows = parts[0].split('/');
     var map = { p: P | BLACK, n: N | BLACK, b: B | BLACK, r: R | BLACK, q: Q | BLACK, k: K | BLACK, P: P, N: N, B: B, R: R, Q: Q, K: K };
@@ -102,6 +104,7 @@ function ChessCore(scope, config) {
         if (ch >= '1' && ch <= '8') { file += +ch; continue; }
         var sq = rank * 16 + file;
         this.board[sq] = map[ch];
+        this.pieces++;
         if (map[ch] === K) this.kings[0] = sq;
         if (map[ch] === (K | BLACK)) this.kings[1] = sq;
         file++;
@@ -328,8 +331,10 @@ function ChessCore(scope, config) {
       var capSq = to + (us === WHITE ? -16 : 16);
       h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq];
       bd[capSq] = EMPTY;
+      this.pieces--;
     } else if (mCap(m)) {
       h ^= ZP[bd[to]][to]; h2 ^= ZP2[bd[to]][to];
+      this.pieces--;
     }
 
     h ^= ZP[pc][from]; h2 ^= ZP2[pc][from];
@@ -395,8 +400,10 @@ function ChessCore(scope, config) {
 
     if (mEp(m)) {
       bd[to + (us === WHITE ? -16 : 16)] = P | (us ^ BLACK);
+      this.pieces++;
     } else if (mCap(m)) {
       bd[to] = mCap(m);
+      this.pieces++;
     }
 
     if (mCastle(m)) {
@@ -831,6 +838,7 @@ function ChessCore(scope, config) {
   }
 
   function validateNetwork(model) {
+    if (model && typeof model === 'object' && model.format === NNUE_FORMAT) return validateNnue(model);
     if (!model || typeof model !== 'object' || Array.isArray(model) ||
         model.format !== NETWORK_FORMAT || model.version !== 1 ||
         model.inputs !== NETWORK_INPUTS || model.activation !== 'clipped-relu' ||
@@ -848,6 +856,7 @@ function ChessCore(scope, config) {
   }
 
   function serializeNetwork(model) {
+    if (model.nnue) return makeNnue(model);
     return {
       format: model.format, version: model.version, inputs: model.inputs, hidden: model.hidden,
       activation: model.activation, outputScale: model.outputScale, maxResidual: model.maxResidual,
@@ -888,6 +897,12 @@ function ChessCore(scope, config) {
 
   function networkInfo() {
     if (!activeNetwork) return { loaded: false };
+    if (activeNetwork.nnue) return {
+      loaded: true, format: NNUE_FORMAT, version: 1, inputs: NETWORK_INPUTS, hidden: activeNetwork.hidden, buckets: activeNetwork.buckets,
+      residual: activeNetwork.residual,
+      parameters: NETWORK_INPUTS * activeNetwork.hidden + activeNetwork.hidden + activeNetwork.buckets * (2 * activeNetwork.hidden + 1),
+      metadata: nnueMetadata(activeNetwork.metadata)
+    };
     return {
       loaded: true, format: activeNetwork.format, version: activeNetwork.version,
       inputs: NETWORK_INPUTS, hidden: activeNetwork.hidden,
@@ -978,9 +993,122 @@ function ChessCore(scope, config) {
     return index;
   }
 
+  /* ===================== NNUE evaluation =====================
+     The main neural evaluation (format 'arbiter-nnue'), trained by
+     tools/nnue/train.c on positions from Arbiter's own games:
+       768 piece-square inputs seen from each side (own pieces first, the
+       board flipped for Black) -> `hidden` units shared by both sides
+       (SCReLU: clamp(x, 0, 1)^2) -> one of `buckets` linear outputs, chosen
+       by the number of pieces on the board, over [side to move, other side].
+     The output times 400 is the score in centipawns for the side to move.
+     It reuses the incremental accumulators above. Weights are stored as
+     base64 little-endian int16 with a scale per tensor. */
+  var NNUE_FORMAT = 'arbiter-nnue';
+  var NNUE_SCALE = 400;
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function base64Bytes(text) {
+    if (typeof text !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length % 4) throw new Error('Invalid network data');
+    var pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
+    var bytes = new Uint8Array(text.length / 4 * 3 - pad), j = 0;
+    for (var i = 0; i < text.length; i += 4) {
+      var n = (B64.indexOf(text[i]) << 18) | (B64.indexOf(text[i + 1]) << 12) | ((B64.indexOf(text[i + 2]) & 63) << 6) | (B64.indexOf(text[i + 3]) & 63);
+      if (j < bytes.length) bytes[j++] = n >> 16 & 255;
+      if (j < bytes.length) bytes[j++] = n >> 8 & 255;
+      if (j < bytes.length) bytes[j++] = n & 255;
+    }
+    return bytes;
+  }
+  function bytesBase64(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      out += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (i + 1 < bytes.length ? B64[n >> 6 & 63] : '=') + (i + 2 < bytes.length ? B64[n & 63] : '=');
+    }
+    return out;
+  }
+  function decodeTensor(t, size, name) {
+    if (!t || typeof t !== 'object' || typeof t.scale !== 'number' || !(t.scale > 0) || !isFinite(t.scale)) throw new Error('Invalid network ' + name);
+    var bytes = base64Bytes(t.data);
+    if (bytes.length !== size * 2) throw new Error('Invalid network ' + name + ' shape');
+    var out = new Float32Array(size), inv = 1 / t.scale;
+    for (var i = 0; i < size; i++) {
+      var v = bytes[2 * i] | (bytes[2 * i + 1] << 8);
+      out[i] = (v >= 32768 ? v - 65536 : v) * inv;
+    }
+    return out;
+  }
+  function encodeTensor(values) {
+    var most = 0;
+    for (var i = 0; i < values.length; i++) if (Math.abs(values[i]) > most) most = Math.abs(values[i]);
+    var scale = most > 0 ? 32767 / most : 1, bytes = new Uint8Array(values.length * 2);
+    for (var j = 0; j < values.length; j++) {
+      var q = Math.max(-32767, Math.min(32767, Math.round(values[j] * scale))) & 65535;
+      bytes[2 * j] = q & 255; bytes[2 * j + 1] = q >> 8;
+    }
+    return { scale: scale, data: bytesBase64(bytes) };
+  }
+  function nnueMetadata(meta) {
+    var out = {};
+    if (meta && typeof meta === 'object' && !Array.isArray(meta))
+      Object.keys(meta).forEach(function (k) { var v = meta[k]; if (typeof v === 'number' && isFinite(v) || typeof v === 'string' && v.length <= 200) out[k] = v; });
+    return out;
+  }
+  function validateNnue(model) {
+    if (model.version !== 1 || model.inputs !== NETWORK_INPUTS || model.activation !== 'screlu' || model.outputScale !== NNUE_SCALE)
+      throw new Error('Unsupported or invalid Arbiter network format');
+    var hidden = networkInteger(model.hidden, 1, 1024, 'hidden size'), buckets = networkInteger(model.buckets, 1, 16, 'bucket count');
+    if (model.residual !== undefined && typeof model.residual !== 'boolean') throw new Error('Invalid network residual flag');
+    if (!Array.isArray(model.outputBias) || model.outputBias.length !== buckets || !model.outputBias.every(function (v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) < 64; }))
+      throw new Error('Invalid network outputBias');
+    return {
+      nnue: true, format: NNUE_FORMAT, version: 1, inputs: NETWORK_INPUTS, hidden: hidden, buckets: buckets,
+      activation: 'screlu', outputScale: NNUE_SCALE, residual: model.residual === true,
+      inputWeights: decodeTensor(model.inputWeights, NETWORK_INPUTS * hidden, 'inputWeights'),
+      hiddenBias: decodeTensor(model.hiddenBias, hidden, 'hiddenBias'),
+      outputWeights: decodeTensor(model.outputWeights, buckets * 2 * hidden, 'outputWeights'),
+      outputBias: Float32Array.from(model.outputBias),
+      metadata: nnueMetadata(model.metadata)
+    };
+  }
+  // Build a model from plain float arrays (trainers use this).
+  // With residual: true the network learns a correction that is added to the
+  // classical evaluation, instead of the whole evaluation.
+  function makeNnue(parts) {
+    var model = {
+      format: NNUE_FORMAT, version: 1, inputs: NETWORK_INPUTS, hidden: parts.hidden, buckets: parts.buckets,
+      activation: 'screlu', outputScale: NNUE_SCALE,
+      inputWeights: encodeTensor(parts.inputWeights), hiddenBias: encodeTensor(parts.hiddenBias),
+      outputWeights: encodeTensor(parts.outputWeights), outputBias: Array.from(parts.outputBias, function (v) { return Math.round(v * 1e6) / 1e6; }),
+      metadata: nnueMetadata(parts.metadata)
+    };
+    if (parts.residual) model.residual = true;
+    return model;
+  }
+  function nnueBucket(pieces, buckets) {
+    var b = ((pieces - 2) * buckets / 31) | 0;
+    return b < 0 ? 0 : b >= buckets ? buckets - 1 : b;
+  }
+  function evaluateNnue(pos, model) {
+    var index = accumulatorFor(pos, model), us, them;
+    if (pos.side === WHITE) { us = pos.accW[index]; them = pos.accB[index]; }
+    else { us = pos.accB[index]; them = pos.accW[index]; }
+    var h = model.hidden, o = model.outputWeights, bk = nnueBucket(pos.pieces, model.buckets);
+    var base = bk * 2 * h, out = model.outputBias[bk], x;
+    for (var i = 0; i < h; i++) {
+      x = us[i];
+      if (x > 0) { if (x > 1) x = 1; out += o[base + i] * x * x; }
+      x = them[i];
+      if (x > 0) { if (x > 1) x = 1; out += o[base + h + i] * x * x; }
+    }
+    var score = Math.round(out * NNUE_SCALE);
+    if (model.residual) score += evaluateClassical(pos);
+    return score > 20000 ? 20000 : score < -20000 ? -20000 : score;
+  }
+
   function evaluate(pos) {
-    var baseline = evaluateClassical(pos);
     var model = activeNetwork;
+    if (model && model.nnue) return evaluateNnue(pos, model);
+    var baseline = evaluateClassical(pos);
     if (!model) return baseline;
     var index = accumulatorFor(pos, model), w = pos.accW[index], b = pos.accB[index];
     var raw = 0, out = model.outputWeights;
@@ -1261,7 +1389,7 @@ function ChessCore(scope, config) {
   var counterMove = new Int32Array(16 * 128);
   var evalStack = new Int32Array(MAX_PLY + 8);
 
-  var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false, depthDone = 0;
+  var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false, depthDone = 0, hardNodes = 0;
   // Optional shared Int32Array: a non-zero first element stops the search from another thread.
   var externalStop = null;
 
@@ -1378,7 +1506,7 @@ function ChessCore(scope, config) {
   function checkTime() {
     if ((nodes & 1023) === 0) {
       // The clock never interrupts the first iteration: a searched move beats a guess.
-      if (stopFlag || (externalStop && externalStop[0] !== 0) || (depthDone > 0 && Date.now() >= deadline)) searchAborted = true;
+      if (stopFlag || (externalStop && externalStop[0] !== 0) || (depthDone > 0 && (Date.now() >= deadline || (hardNodes && nodes >= hardNodes)))) searchAborted = true;
     }
     return searchAborted;
   }
@@ -1616,6 +1744,9 @@ function ChessCore(scope, config) {
     searchAborted = false;
     depthDone = 0;
     deadline = Date.now() + moveTime;
+    // Node limits (for data generation): stop deepening after softNodes, and
+    // abandon an unfinished iteration after hardNodes.
+    hardNodes = opts.hardNodes || 0;
     evalStack.fill(0);
     var t0 = Date.now();
 
@@ -1680,6 +1811,7 @@ function ChessCore(scope, config) {
       }
       if (Math.abs(bestScore) > MATE - 200) break;
       if (Date.now() - t0 > moveTime * 0.5) break;
+      if (opts.softNodes && nodes >= opts.softNodes) break;
     }
 
     list.sort(function (a, b) { return b.score - a.score; });
@@ -1912,7 +2044,8 @@ function ChessCore(scope, config) {
 
   G.ChessAPI = {
     Position: Position, evaluate: evaluate, think: think, chooseMove: chooseMove,
-    evaluateClassical: evaluateClassical, createNetwork: createNetwork, loadNetwork: loadNetwork,
+    evaluateClassical: evaluateClassical, createNetwork: createNetwork, loadNetwork: loadNetwork, makeNnue: makeNnue, nnueBucket: nnueBucket,
+    decodeNnue: function (model) { if (!model || model.format !== NNUE_FORMAT) throw new Error('Not an Arbiter NNUE model'); return validateNnue(model); },
     exportNetwork: exportNetwork, networkInfo: networkInfo, trainNetwork: trainNetwork,
     toSAN: toSAN, gameStatus: gameStatus, clearTT: clearTT, LEVELS: LEVELS,
     parseSAN: parseSAN, bookMove: bookMove, bookMoves: bookMoves, see: see,
@@ -2058,6 +2191,19 @@ function runUci(threads) {
   var ponderPlan = null, ponderTimer = null;
   var stopSignal = new Int32Array(new SharedArrayBuffer(4));
   var worker = new threads.Worker(__filename, { workerData: { arbiterUciWorker: true, stop: stopSignal.buffer } });
+  // The built-in network (arbiter-nnue.json beside this file) is the default
+  // evaluation. EvalFile chooses another network, or "classical".
+  var builtInFile = require('path').join(__dirname, 'arbiter-nnue.json');
+  function useEval(file) {
+    var classical = file === '<none>' || file === '' || file === 'classical';
+    if (file === 'built-in' && !fs.existsSync(builtInFile)) classical = true;
+    var data = classical ? null : JSON.parse(fs.readFileSync(file === 'built-in' ? builtInFile : file, 'utf8'));
+    // Validate here so a bad file leaves both threads on the previous model.
+    API.loadNetwork(data);
+    model = data;
+    worker.postMessage({ type: 'model', model: model });
+    return classical ? 'classical' : file === 'built-in' ? 'built-in network' : 'loaded ' + file;
+  }
 
   function send(line) { process.stdout.write(line + '\n'); }
   function finish(move) {
@@ -2092,7 +2238,7 @@ function runUci(threads) {
       send('id name Arbiter 3.1');
       send('id author built from scratch, no external engine code');
       send('option name Skill type spin default 5 min 1 max 5');
-      send('option name EvalFile type string default <none>');
+      send('option name EvalFile type string default built-in');
       send('uciok');
     }
     else if (cmd === 'isready') send('readyok');
@@ -2101,15 +2247,7 @@ function runUci(threads) {
       var vi = t.indexOf('value');
       var name = t.slice(2, vi < 0 ? t.length : vi).join(' ');
       if (name === 'Skill' && vi > 0) skill = Math.max(1, Math.min(5, parseInt(t[vi + 1], 10) || 5));
-      if (name === 'EvalFile' && vi > 0) {
-        var file = t.slice(vi + 1).join(' ');
-        var none = file === '<none>' || file === '';
-        // Validate here so a bad file leaves both threads on the previous model.
-        API.loadNetwork(none ? null : JSON.parse(fs.readFileSync(file, 'utf8')));
-        model = API.exportNetwork();
-        worker.postMessage({ type: 'model', model: model });
-        send('info string evaluation ' + (none ? 'classical' : 'loaded ' + file));
-      }
+      if (name === 'EvalFile' && vi > 0) send('info string evaluation ' + useEval(t.slice(vi + 1).join(' ')));
     }
     else if (cmd === 'position') {
       var movesAt = t.indexOf('moves'), fen = startFen;
@@ -2148,6 +2286,7 @@ function runUci(threads) {
     else if (cmd === 'eval') send('info string static eval ' + Math.round(API.evaluate(pos)));
   }
 
+  try { useEval('built-in'); } catch (e) { send('info string built-in network not loaded: ' + e.message); }
   var rl = readline.createInterface({ input: process.stdin, terminal: false });
   rl.on('line', function (line) {
     if (!line.trim()) return;

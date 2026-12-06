@@ -20,8 +20,13 @@ verification suite. Never edit `index.html` by hand.
 | Path | Responsibility |
 | --- | --- |
 | `arbiter-engine.js` | Chess rules, classical/neural evaluation, search and UCI |
-| `training.js` | Portable self-play, replay, training, validation metrics and arena |
-| `tools/train.js` | CLI arguments, checkpoint persistence and resume |
+| `training.js` | Portable self-play, NNUE training and test matches (the Lab and `tools/train.js`) |
+| `tools/train.js` | The Lab's training sessions from the command line |
+| `tools/datagen.js` | Self-play training positions on several cores |
+| `tools/tune.js` | Fits the classical evaluation's `EVAL_PARAMS` weights to self-play positions |
+| `tools/nnue/train.c` | Fast multi-threaded NNUE trainer (C, OpenMP) |
+| `tools/nnue/pack.js`, `tools/nnue/annotate.js` | Trainer output to JSON; classical scores for residual training |
+| `arbiter-nnue.json` | The built-in network, when there is one (embedded in the page) |
 | `tools/match.js` | External UCI process lifecycle, paired matches, JSON and PGN |
 | `tools/sprt.js` | Engine-vs-engine SPRT for testing changes |
 | `tools/sync-browser.js` | Generate `index.html`; `--check` detects drift |
@@ -54,7 +59,8 @@ The page stores everything in `localStorage`. These keys belong to the
 browser:
 
 - `arbiter.settings.v1`: settings
-- `arbiter.learning.v1`: the lab checkpoint
+- `arbiter.lab.v2`: the Lab's network, rating, sessions and saved positions
+  (`arbiter.learning.v1`, the old lab's checkpoint, is removed)
 - `arbiter.accounts.v1`: device accounts (username, salt, password hash)
 - `arbiter.session.v1`: the signed-in account, and cloud tokens
 
@@ -90,18 +96,26 @@ weights without loading them. `loadNetwork(null)` selects classical evaluation.
 the active model. Loading or training weights clears cached search scores.
 Engine instances keep weights and search tables separate.
 
+`createNetwork` and `trainNetwork` are the older small residual network.
+Arbiter's main network format is NNUE (`"format": "arbiter-nnue"`, see
+[TRAINING.md](TRAINING.md#the-network)): `makeNnue(parts)` builds one from
+float arrays, `decodeNnue(model)` validates one and returns its arrays, and
+`loadNetwork` accepts either format.
+
 ```js
-const trainer = require('./training.js')(independent);
-const generation = trainer.runGeneration(null, null, {
-  selfPlayGames: 8, arenaGames: 40, maxPlies: 240,
-  moveTime: 10, maxDepth: 3, epochs: 4
-});
+const L = require('./training.js')(E, () => E.createEngine());
+const start = L.freshNetwork({ hidden: 64 });          // plays like classical
+const game = L.selfPlayGame(E, L.createRNG(1), { softNodes: 3000 });
+const trainer = L.Trainer(start);
+trainer.train(trainer.prepare(game.positions), { epochs: 2, learningRate: 0.0002 });
+const match = L.playMatch(trainer.model(), null, { pairs: 20, softNodes: 1500 });
 ```
 
-`runGeneration(champion, replay, options, onProgress)` is synchronous. It returns
-`candidate`, `champion`, `promoted`, `replay` and `report`. Pass the returned
-champion and replay into the next call. The CLI handles persistence; browser
-training runs the same code inside a worker.
+`selfPlayGame` returns positions labelled with their search score and the
+game result. `Trainer` trains a copy of a network with Adam; its loss equals
+the engine's own evaluation of the same network. `playMatch(candidate,
+champion)` plays paired games (null is the classical evaluation) and returns
+the score, Elo and its 95% margin. The Lab runs the same code in a worker.
 
 Bot strength settings are plain objects passed to `chooseMove(position, cfg)`:
 `{ depth, time, slack, wobble, blunder, book, bookPlies }`. `slack` and
@@ -115,11 +129,9 @@ exact score, which game review uses to judge Great and Brilliant moves (see
 [REVIEW.md](REVIEW.md)). The browser engine client takes the same list as
 `exclude`, in UCI notation: `search({ fen, moves, depth, time, exclude: ['e2e4'] })`.
 
-Library option names differ from CLI flags: `selfPlayGames` maps to `--games`,
-`arenaGames` to `--arena-games`, `moveTime` to `--movetime`, `maxDepth` to
-`--depth`, `maxPlies` to `--max-plies`, and `maxReplay` to `--replay-size`.
-The portable trainer's default cap is 160 plies and default epochs is 3;
-the CLI and browser explicitly use 240 plies and 4 epochs.
+`think` also accepts `softNodes` (stop deepening after this many nodes) and
+`hardNodes` (abandon an unfinished iteration), which data generation and test
+matches use so results do not depend on the machine's speed.
 
 ## Verification coverage
 
@@ -129,8 +141,14 @@ the CLI and browser explicitly use 240 plies and 4 epochs.
   round-trips, known tactics, and 1 ms searches that still complete depth 1.
 - `test/neural.js`: Adam/SGD learning, incremental accumulators against full
   evaluation, validation, determinism, serialization, symmetry and fallback.
-- `test/training.js`: replay/RNG resume, permanent game partitions, truncation,
-  candidate continuation, SPRT and Hoeffding gates, and error restoration.
+- `test/training.js`: the NNUE format (round trip, validation, buckets),
+  colour symmetry, incremental updates against fresh evaluation, residual
+  networks, the Lab's worker source, self-play, trainer and engine agreeing
+  on the loss, test matches and the rating rule.
+- `test/tune.js`: the `EVAL_PARAMS` block round-trips; the tuner reads
+  positions exactly as `evaluateClassical` scores them, with the shipped
+  weights and with every weight changed; a short fit writes whole-centipawn
+  weights.
 - `test/match.js`: fake UCI process integration, model loading, pairing, legal
   moves, malformed responses, timeouts, cleanup and JSON/PGN output.
 - `test/sprt.js`: pentanomial statistics, decisions and a short real run.
@@ -144,7 +162,7 @@ the CLI and browser explicitly use 240 plies and 4 epochs.
   results, model replay after restart, fallback), the real worker body in an
   isolated context, the piece set and the generated page.
 - `test/platform.js`: search labels, isolated engines, UCI model selection,
-  `stop`/`isready` during `go infinite`, and CLI checkpoint/settings resume.
+  `stop`/`isready` during `go infinite`, and training CLI sessions and resume.
 - `test/sql/`: the Supabase schema's access rules on a local PostgreSQL. This
   needs PostgreSQL, so it is not part of `npm test`; see
   [ACCOUNTS.md](ACCOUNTS.md#development).
@@ -195,4 +213,4 @@ provide a guarantee across indefinitely repeated candidate tests.
 
 Before uploading changes, rebuild, run `npm test`, and run `git diff --check`.
 Training output under `.arbiter-training/` and `node_modules/` are ignored by
-Git. Back up weights separately if they need to be preserved or shared.
+Git, and so is data from `tools/datagen.js` if kept under `data/`. Back up weights separately if they need to be preserved or shared.

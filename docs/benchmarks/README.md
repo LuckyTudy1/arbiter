@@ -4,6 +4,48 @@ Saved measurements, so later versions can be compared under the same
 conditions. All runs used a shared 4-core cloud machine with other jobs
 running, so timings and results carry extra noise.
 
+## Fitted evaluation and search changes, against Stockfish 16 at `UCI_Elo 2500`
+
+```sh
+npm run sprt -- --new arbiter-engine.js --base /usr/games/stockfish \
+  --base-option UCI_LimitStrength=true --base-option UCI_Elo=2500 \
+  --movetime 100 --elo0 -400 --elo1 400 --min-pairs 40 --max-pairs 40 \
+  --concurrency 2 --seed 7 --out report.json
+```
+
+The engine from before these changes (main at 3.1 with accounts and the new
+move ratings) and the engine with them played the same 40 opening pairs
+(80 games each). Both ran at the same time, with two games each in parallel
+on the 4-core machine, so they had the same load. Each game was 100 ms a
+move with the classical evaluation. Elo is relative to that Stockfish
+setting, with its 95% interval:
+
+| Version | Wins | Draws | Losses | Score | Elo (95% interval) | File |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3.1 (before) | 9 | 4 | 67 | 13.8% | −290 (−416 to −206) | `v3.1-vs-stockfish-uci2500-100ms.json` |
+| This version | 34 | 6 | 40 | 46.3% | −25 (−104 to +53) | `unreleased-vs-stockfish-uci2500-100ms.json` |
+
+The new version is about 265 Elo stronger at this setting.
+
+`UCI_Elo` is calibrated by Stockfish for longer games, so this measures the
+gap between the two versions more than either one's absolute rating.
+
+The changes, each tested against the version before it (`tools/sprt.js`,
+paired openings; most tests were stopped once the 95% interval excluded
+zero, rather than run to an SPRT verdict):
+
+| Change | Time a move | Pairs | Elo (95%) |
+| --- | --- | --- | --- |
+| Hash table in the capture search; static evaluations kept in the hash table | 60 ms | 100 | +88 (+45 to +135) |
+| Continuation history, singular extensions, internal iterative reduction, quiet-move SEE pruning, finer late-move reductions (tested together) | 150 ms | 112 | +54 (+17 to +91) |
+| Evaluation weights fitted to 400,000 self-play positions (`tools/tune.js`) | 60 ms | 130 | +87 (+49 to +127) |
+| Pawn threats, blocked passed pawns, pawn phalanx, bishop pawns, minor behind pawn; refitted | 60 ms | 80 | +62 (+18 to +108) |
+| Threats by minor pieces and rooks, undefended pieces, safe checks, free passed pawns; refitted | 60 ms | 80 | +70 (+23 to +121) |
+
+Internal iterative reduction and quiet-move SEE pruning showed no gain alone
+in the earlier tests below, at 40 ms a move. Here they were tested only as
+part of the group, at 150 ms.
+
 ## Against Stockfish 16 (`UCI_LimitStrength`, `UCI_Elo 2100`)
 
 ```sh

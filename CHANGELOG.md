@@ -41,6 +41,67 @@
   - Starting a game or opening a key moment brings the board back into view.
 - A checkmate on the board is shown as 1-0 or 0-1 instead of M0.
 - README screenshots.
+- The analysis board keeps searching the position on view for up to 20
+  seconds, showing each deeper line as it is found, and remembers the deepest
+  line when you come back to a position.
+- The Lab is rebuilt so training changes the engine:
+  - Arbiter plays itself with its current network and learns as it goes,
+    updating the network every 4,000 positions.
+  - On finishing (20,000 positions) or Stop, the new network plays a 40-game
+    match against the current one and is kept if it scores more than half.
+  - A kept network is used at once by the Arbiter bot, analysis, review and
+    hints, and the estimated rating moves by the match result, shrunk to
+    allow for luck.
+  - Sessions are listed with their results; positions are kept for the next
+    session; the network can be exported and imported.
+
+### Engine
+
+- The classical evaluation's weights are fitted to 400,000 self-play
+  positions (`npm run tune`, docs/TRAINING.md). Measured in paired games
+  (`tools/sprt.js`, 95% intervals):
+  - fitted weights against the hand-set ones: +87 Elo (+49 to +127, 130
+    pairs at 60 ms a move);
+  - new terms for pieces attacked by pawns, blocked passed pawns, pawns side
+    by side, bishops hemmed in by their own pawns and minor pieces behind
+    pawns: +62 Elo (+18 to +108, 80 pairs);
+  - new terms for pieces attacked by minor pieces and rooks, undefended
+    pieces, safe checks against the king and passed pawns with a free path:
+    +70 Elo (+23 to +121, 80 pairs).
+- Search:
+  - the capture search uses the hash table, and static evaluations are kept
+    in it: +88 Elo (+45 to +135, 100 pairs at 60 ms);
+  - continuation history, singular extensions, internal iterative reduction,
+    SEE pruning of quiet moves, finer late-move reductions, and the best move
+    of an unfinished iteration when it has already beaten the previous one:
+    +54 Elo together (+17 to +91, 112 pairs at 150 ms);
+  - static exchange evaluation walks each line once, and is skipped for
+    captures of a piece worth at least the capturer: the same search, 8%
+    faster.
+- Against Stockfish 16 at `UCI_Elo 2500`, 100 ms a move, 40 opening pairs
+  played alongside the previous version: −25 Elo (−104 to +53), against
+  −290 (−416 to −206) before. Reports are in docs/benchmarks.
+- NNUE evaluation: 768 inputs from each side, a SCReLU hidden layer and 8
+  output buckets by piece count, updated incrementally during search. A
+  residual network adds a learned correction to the classical evaluation.
+- The UCI engine uses `arbiter-nnue.json` beside it when present; `EvalFile`
+  takes a network file, `classical` or `built-in`.
+- `think` accepts `softNodes` and `hardNodes` limits.
+
+### Training and testing
+
+- `tools/datagen.js` generates self-play positions on several cores.
+- `tools/nnue/train.c` trains networks on millions of positions with OpenMP;
+  `tools/nnue/pack.js` and `tools/nnue/annotate.js` prepare them.
+- `npm run train` runs the Lab's sessions from the command line. Its old
+  options and checkpoint format are gone.
+- `npm run tune` (`tools/tune.js`) fits the classical evaluation's weights to
+  self-play positions; `test/tune.js` checks it reads positions exactly as
+  the engine evaluates them.
+- `test/platform.js` runs its timed UCI checks after the blocking ones, so a
+  slow machine no longer fails the ponder check.
+- New tests for the network format, incremental updates, residual networks,
+  the trainer and the Lab's worker.
 
 ## 3.1.0
 

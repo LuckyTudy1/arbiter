@@ -43,7 +43,7 @@ and trainer are embedded in this one file, so it also works offline.
 - **Analysis board**, PGN **import** and **export** (copy), five board themes,
   sound, legal-move dots, coordinates, animation speed and review depth in
   Settings. Arrow keys step through moves and `f` flips the board.
-- The **Lab** tab runs the self-training lab (see below).
+- The **Lab** tab trains Arbiter's network by self-play (see below).
 
 On a phone the board stays at the top of the screen. The move comment or
 coach feedback sits right under it, and the game buttons (undo, hint, previous
@@ -66,93 +66,57 @@ Serving the page is more reliable than opening it from a file manager.
 
 ### Self-training lab
 
-- **Start training / Stop**: continuously generate self-play games, train a
-  candidate network and test it against the champion in a separate Web Worker.
-- Automatic local checkpoints after each completed generation. Stopping discards
-  the unfinished generation and preserves the last checkpoint.
-- Checkpoint export/import to continue on another device or in Node, candidate
-  model export, and a reset to the classical evaluator.
+- **Start training**: Arbiter plays itself in a Web Worker and learns from every
+  game, updating its network every 4,000 positions.
+- A session ends after 20,000 positions or when you press **Stop and save**.
+  The new network then plays a 40-game match against the current one and is
+  kept only if it scores more than half the points.
+- A kept network is used straight away by the full-strength Arbiter bot,
+  analysis, review and hints, and the estimated rating moves by the match
+  result (shrunk to allow for luck, at most 50 points a session).
+- Export, import and reset the network. Everything is saved in this browser.
 
-Training uses this device's CPU and battery. Browser storage can be cleared or
-fill up; export checkpoints for durable backups. A new installation plays with
-the classical evaluator. Neural weights become active, for every bot and for
-the analysis, after a candidate passes the match gate or when you explicitly
-import a model.
+Training uses this device's CPU and battery. See
+[docs/TRAINING.md](docs/TRAINING.md) for how it works.
 
 ## Train from the command line
 
 Requires Node.js 14 or newer. No package installation is needed.
 
 ```sh
-npm run train -- --generations 1
-npm run train -- --continuous
+npm run train -- --sessions 5
 ```
 
-The default generation uses 8 self-play games, 10 ms per move, depth at most 3
-and a 240-ply cap, then a sequential candidate/champion match of at most 400
-games that stops as soon as it reaches a decision. These are inexpensive
-starting settings for exercising the pipeline. For more useful search labels,
-increase the budget, for example:
+Each session is the Lab's session (self-play, learning, a 40-game test). The
+network and history go to `.arbiter-training/`, and a later run continues from
+them. To train a network from scratch on millions of positions, use the
+data generator and the C trainer:
 
 ```sh
-npm run train -- --continuous --games 128 --arena-games 2000 \
-  --movetime 100 --depth 8 --max-plies 400 --epochs 8 --replay-size 100000
+node tools/datagen.js --out data/gen1 --jobs 4
+gcc -O3 -march=native -fopenmp -o train tools/nnue/train.c -lm
+./train --hidden 128 --mirror --out net.bin data/gen1/*.txt
+node tools/nnue/pack.js net.bin arbiter-nnue.json
 ```
-
-Use `--help` for all flags. Each generation writes to `.arbiter-training/`:
-
-| Artifact | Purpose |
-| --- | --- |
-| `checkpoint.json` | Champion, replay positions, random-stream state, generation and report |
-| `candidate.json` | Latest trained network, even if it was not promoted |
-| `champion.json` | Playing network; JSON `null` means the classical evaluator |
-| `reports/generation-N.json` | Training/held-out losses, results and uncertainty |
-
-Existing output checkpoints resume automatically. Use `--output another-folder`
-for an independent run or `--resume /path/to/arbiter-checkpoint.json` to import a
-browser checkpoint. Saved settings, replay and random-stream state are
-preserved; explicit flags override settings for the next generation. Each JSON
-file is replaced atomically; resume from `checkpoint.json`. Stop with Ctrl-C;
-the last completed generation remains available. An explicit `--resume` selects
-the input file; subsequent checkpoints are written to `--output`.
 
 ### What learns
 
-The original material, piece-square, mobility, pawn structure and king-safety
-evaluation remains the foundation. A sparse **768 → 32 → 1** network learns a
-bounded correction to it, using clipped ReLU hidden activations and mini-batch
-Adam (SGD is available with `--optimizer sgd`). The same weights evaluate both
-colour-relative board views; subtracting the outputs preserves rank/colour
-symmetry. New networks have zero output weights, reproducing the classical
-evaluation before training. During search the hidden layer is updated
-incrementally from move to move rather than recomputed.
+Arbiter's network is an NNUE: 768 piece-square inputs seen from each side, a
+hidden layer with SCReLU activation, and 8 output buckets by the number of
+pieces left. It is updated incrementally as the search makes and unmakes
+moves. It learns from positions of Arbiter's own games, labelled with the
+search's score (75%) and the game's result (25%). A **residual** network adds
+a learned correction to the hand-written classical evaluation instead of
+replacing it, which needs far less data.
 
-Self-play starts from seeded, varied opening prefixes. By default, quiet
-positions are labelled with the **search's** win probability.
-`--result-weight` blends in the eventual game result. An offline comparison on
-the same replay found that blending results 50/50 drove the network to large
-corrections and much weaker play (see [docs/TRAINING.md](docs/TRAINING.md)).
-Games stopped at the ply cap never get an invented result. Mate scores and
-positions without a completed search iteration are excluded.
-
-Replay is bounded. Training and held-out partitions are assigned by whole game
-and remain fixed as replay grows, avoiding positions from the same game leaking
-into both sets. Reports compare champion and candidate prediction losses.
-
-A candidate plays the champion from identical openings with colours reversed,
-at the same time/depth budget. The gate is a **sequential probability ratio
-test** on game pairs. By default it tests 0 against +15 Elo with 5% error rates,
-plays at least 40 games, and stops early once it accepts or rejects.
-Unfinished games count as candidate losses, so they can only hurt it.
-`--gate hoeffding` restores the older fixed-sample confidence bound.
-
-A failed or inconclusive candidate leaves the champion in place. Its weights
-and generated positions remain in replay for the next generation.
-
-There are no bundled pretrained weights. Self-play can reinforce existing
-mistakes, and the neural evaluator adds search cost. Better prediction loss
-alone does not prove stronger play; the match gate measures that tradeoff. In
-short local runs so far, no candidate has beaten the classical evaluator.
+The classical evaluation learns from the same games. Its 1,127 weights
+(material, piece-square tables, pawn structure, mobility, king safety,
+threats and more) are fitted to 400,000 self-play positions with
+`npm run tune`. In games against the previous version this gained about 87
+Elo for the fitted weights, then about 62 and 70 more for two rounds of new
+terms. There is no built-in network yet: on the positions generated so far, a
+network is less accurate than the fitted classical evaluation. Details and
+measurements are in [docs/TRAINING.md](docs/TRAINING.md).
 
 ## Strength and the 3000+ Elo goal
 
@@ -179,11 +143,27 @@ time control; the two versions are within noise of each other. Stockfish's `UCI_
 this is not an absolute rating. The reports and PGNs are in
 [`docs/benchmarks/`](docs/benchmarks/).
 
+This version fits its evaluation to self-play games and adds search
+improvements (see [docs/TRAINING.md](docs/TRAINING.md) and the
+[CHANGELOG](CHANGELOG.md)). It was measured against a stronger setting,
+`UCI_Elo 2500`, at 100 ms a move. The previous version played the same 40
+opening pairs at the same time, so both had the same machine load:
+
+| Version | Wins | Draws | Losses | Score | Elo against that setting (95% interval) |
+| --- | --- | --- | --- | --- | --- |
+| 3.1 (before) | 9 | 4 | 67 | 13.8% | −290 (−416 to −206) |
+| This version | 34 | 6 | 40 | 46.3% | −25 (−104 to +53) |
+
+That is about 265 Elo stronger than the previous version, and roughly level
+with Stockfish 16 at `UCI_Elo 2500` at this fast time control. It is still not
+an absolute rating, and 3000 is not reached. The reports are in
+[`docs/benchmarks/`](docs/benchmarks/).
+
 Use the included UCI match runner to gather external evidence:
 
 ```sh
 npm run match -- --opponent /path/to/stockfish --games 200 --movetime 1000 \
-  --model .arbiter-training/champion.json --out match-results.json
+  --model .arbiter-training/network.json --out match-results.json
 ```
 
 An optional `--opponent-elo 3000` sets the opponent's advertised

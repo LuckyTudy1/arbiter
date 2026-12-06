@@ -78,6 +78,9 @@
   - static exchange evaluation walks each line once, and is skipped for
     captures of a piece worth at least the capturer: the same search, 8%
     faster.
+- Against Stockfish 16 at `UCI_Elo 2500`, 100 ms a move, 40 opening pairs
+  played alongside the previous version: −25 Elo (−104 to +53), against
+  −290 (−416 to −206) before. Reports are in docs/benchmarks.
 - NNUE evaluation: 768 inputs from each side, a SCReLU hidden layer and 8
   output buckets by piece count, updated incrementally during search. A
   residual network adds a learned correction to the classical evaluation.
@@ -92,6 +95,11 @@
   `tools/nnue/pack.js` and `tools/nnue/annotate.js` prepare them.
 - `npm run train` runs the Lab's sessions from the command line. Its old
   options and checkpoint format are gone.
+- `npm run tune` (`tools/tune.js`) fits the classical evaluation's weights to
+  self-play positions; `test/tune.js` checks it reads positions exactly as
+  the engine evaluates them.
+- `test/platform.js` runs its timed UCI checks after the blocking ones, so a
+  slow machine no longer fails the ponder check.
 - New tests for the network format, incremental updates, residual networks,
   the trainer and the Lab's worker.
 

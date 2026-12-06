@@ -143,6 +143,22 @@ time control; the two versions are within noise of each other. Stockfish's `UCI_
 this is not an absolute rating. The reports and PGNs are in
 [`docs/benchmarks/`](docs/benchmarks/).
 
+This version fits its evaluation to self-play games and adds search
+improvements (see [docs/TRAINING.md](docs/TRAINING.md) and the
+[CHANGELOG](CHANGELOG.md)). It was measured against a stronger setting,
+`UCI_Elo 2500`, at 100 ms a move. The previous version played the same 40
+opening pairs at the same time, so both had the same machine load:
+
+| Version | Wins | Draws | Losses | Score | Elo against that setting (95% interval) |
+| --- | --- | --- | --- | --- | --- |
+| 3.1 (before) | 9 | 4 | 67 | 13.8% | −290 (−416 to −206) |
+| This version | 34 | 6 | 40 | 46.3% | −25 (−104 to +53) |
+
+That is about 265 Elo stronger than the previous version, and roughly level
+with Stockfish 16 at `UCI_Elo 2500` at this fast time control. It is still not
+an absolute rating, and 3000 is not reached. The reports are in
+[`docs/benchmarks/`](docs/benchmarks/).
+
 Use the included UCI match runner to gather external evidence:
 
 ```sh

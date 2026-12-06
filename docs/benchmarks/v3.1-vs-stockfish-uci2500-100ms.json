@@ -1,0 +1,1551 @@
+{
+  "format": "arbiter-sprt-v1",
+  "config": {
+    "newEngine": "arbiter-engine.js (main before these changes)",
+    "baseEngine": "/usr/games/stockfish",
+    "newOptions": [],
+    "baseOptions": [
+      [
+        "UCI_LimitStrength",
+        "true"
+      ],
+      [
+        "UCI_Elo",
+        "2500"
+      ]
+    ],
+    "moveTime": 100,
+    "elo0": -400,
+    "elo1": 400,
+    "alpha": 0.05,
+    "beta": 0.05,
+    "minPairs": 40,
+    "seed": 7,
+    "maxPairs": 40,
+    "concurrency": 2,
+    "adjudication": {
+      "maxPlies": 400,
+      "resignScore": 800,
+      "resignPlies": 8,
+      "drawScore": 10,
+      "drawPlies": 12,
+      "drawAfter": 80
+    }
+  },
+  "result": {
+    "decision": "H0",
+    "llr": -190.54674289395282,
+    "bounds": [
+      -2.9444389791664403,
+      2.9444389791664403
+    ],
+    "pairs": 40,
+    "pentanomial": [
+      28,
+      2,
+      10,
+      0,
+      0
+    ],
+    "wdl": {
+      "wins": 9,
+      "draws": 4,
+      "losses": 67
+    },
+    "estimate": {
+      "elo": -289.5889093224298,
+      "interval95": [
+        -415.4845495706286,
+        -206.15940618496603
+      ]
+    },
+    "durationMs": 381417,
+    "meaning": "H1: new build is at least elo1 stronger than base; H0: it is at most elo0 stronger. Elo is relative to base at this time control."
+  },
+  "games": [
+    {
+      "pair": 0,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "h2h3",
+        "d7d5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 52
+    },
+    {
+      "pair": 0,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "h2h3",
+        "d7d5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 42
+    },
+    {
+      "pair": 1,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "c3a4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 120
+    },
+    {
+      "pair": 1,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "c3a4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 68
+    },
+    {
+      "pair": 2,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b7b6",
+        "c3b5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 119
+    },
+    {
+      "pair": 2,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b7b6",
+        "c3b5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 115
+    },
+    {
+      "pair": 3,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "d8b6",
+        "c3d5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 148
+    },
+    {
+      "pair": 4,
+      "newColour": "white",
+      "opening": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "c7c6",
+        "g1f3",
+        "g7g6",
+        "b2b3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 65
+    },
+    {
+      "pair": 3,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "d8b6",
+        "c3d5"
+      ],
+      "newScore": 1,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 67
+    },
+    {
+      "pair": 5,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "g7g5",
+        "e2e3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 66
+    },
+    {
+      "pair": 4,
+      "newColour": "black",
+      "opening": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "c7c6",
+        "g1f3",
+        "g7g6",
+        "b2b3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 122
+    },
+    {
+      "pair": 5,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "g7g5",
+        "e2e3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 142
+    },
+    {
+      "pair": 7,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "h7h5",
+        "a1b1"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 96
+    },
+    {
+      "pair": 6,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "f6e4",
+        "g2g3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 217
+    },
+    {
+      "pair": 7,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "h7h5",
+        "a1b1"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 71
+    },
+    {
+      "pair": 6,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "f6e4",
+        "g2g3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 103
+    },
+    {
+      "pair": 8,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "f6h5",
+        "d1b3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 103
+    },
+    {
+      "pair": 9,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "f6e4",
+        "a1b1"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 136
+    },
+    {
+      "pair": 8,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "f6h5",
+        "d1b3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 133
+    },
+    {
+      "pair": 9,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "f6e4",
+        "a1b1"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 56
+    },
+    {
+      "pair": 10,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d1b3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 165
+    },
+    {
+      "pair": 11,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6a5",
+        "d2d3"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 205
+    },
+    {
+      "pair": 11,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6a5",
+        "d2d3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 74
+    },
+    {
+      "pair": 10,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d1b3"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 206
+    },
+    {
+      "pair": 12,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "d7d6",
+        "d2d4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 111
+    },
+    {
+      "pair": 12,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "d7d6",
+        "d2d4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 46
+    },
+    {
+      "pair": 14,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "h8g8",
+        "f3g1"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 88
+    },
+    {
+      "pair": 13,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "a7a6",
+        "c3d5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 165
+    },
+    {
+      "pair": 14,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "h8g8",
+        "f3g1"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 138
+    },
+    {
+      "pair": 13,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "a7a6",
+        "c3d5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 150
+    },
+    {
+      "pair": 15,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "f6d5",
+        "c3a4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 128
+    },
+    {
+      "pair": 16,
+      "newColour": "white",
+      "opening": [
+        "g1f3",
+        "g8f6",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "b7b5",
+        "f3g5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 167
+    },
+    {
+      "pair": 16,
+      "newColour": "black",
+      "opening": [
+        "g1f3",
+        "g8f6",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "b7b5",
+        "f3g5"
+      ],
+      "newScore": 1,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 91
+    },
+    {
+      "pair": 15,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "f6d5",
+        "c3a4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 310
+    },
+    {
+      "pair": 17,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "h2h3",
+        "d7d6"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 214
+    },
+    {
+      "pair": 18,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "a1b1",
+        "e7e6"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 83
+    },
+    {
+      "pair": 17,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "h2h3",
+        "d7d6"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 51
+    },
+    {
+      "pair": 18,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "a1b1",
+        "e7e6"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 99
+    },
+    {
+      "pair": 20,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6e5",
+        "g3g4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 41
+    },
+    {
+      "pair": 19,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "c3e4",
+        "d8b6"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 98
+    },
+    {
+      "pair": 19,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "c3e4",
+        "d8b6"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 127
+    },
+    {
+      "pair": 20,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6e5",
+        "g3g4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 149
+    },
+    {
+      "pair": 21,
+      "newColour": "white",
+      "opening": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "c7c6",
+        "d1d2",
+        "h7h5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 119
+    },
+    {
+      "pair": 22,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "d2d3",
+        "f6g8"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 103
+    },
+    {
+      "pair": 22,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "d2d3",
+        "f6g8"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 84
+    },
+    {
+      "pair": 21,
+      "newColour": "black",
+      "opening": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "c7c6",
+        "d1d2",
+        "h7h5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 166
+    },
+    {
+      "pair": 23,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "f3e5",
+        "c6b8"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 119
+    },
+    {
+      "pair": 23,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "f3e5",
+        "c6b8"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 80
+    },
+    {
+      "pair": 24,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "e2e4",
+        "f6g4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 118
+    },
+    {
+      "pair": 25,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "g3g4",
+        "c6a5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 49
+    },
+    {
+      "pair": 25,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "g3g4",
+        "c6a5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 56
+    },
+    {
+      "pair": 24,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "e2e4",
+        "f6g4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 146
+    },
+    {
+      "pair": 26,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d2d3",
+        "c6b4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 145
+    },
+    {
+      "pair": 27,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f3d4",
+        "a7a5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 122
+    },
+    {
+      "pair": 27,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f3d4",
+        "a7a5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 77
+    },
+    {
+      "pair": 28,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "a2a4",
+        "a7a6"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 71
+    },
+    {
+      "pair": 26,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d2d3",
+        "c6b4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 178
+    },
+    {
+      "pair": 29,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "c3a4",
+        "d8c7"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 69
+    },
+    {
+      "pair": 28,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "a2a4",
+        "a7a6"
+      ],
+      "newScore": 1,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 78
+    },
+    {
+      "pair": 29,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "c3a4",
+        "d8c7"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 88
+    },
+    {
+      "pair": 30,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f1h3",
+        "a8b8"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 178
+    },
+    {
+      "pair": 30,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f1h3",
+        "a8b8"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 102
+    },
+    {
+      "pair": 32,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d1a4",
+        "e7e6"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 140
+    },
+    {
+      "pair": 31,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "e2e4",
+        "h7h6"
+      ],
+      "newScore": 0.5,
+      "result": "1/2-1/2",
+      "reason": "fifty-move rule",
+      "plies": 382
+    },
+    {
+      "pair": 32,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d1a4",
+        "e7e6"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 116
+    },
+    {
+      "pair": 31,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "e2e4",
+        "h7h6"
+      ],
+      "newScore": 0.5,
+      "result": "1/2-1/2",
+      "reason": "threefold repetition",
+      "plies": 162
+    },
+    {
+      "pair": 33,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "b2b4",
+        "d7d5"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 104
+    },
+    {
+      "pair": 33,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "b2b4",
+        "d7d5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 85
+    },
+    {
+      "pair": 34,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "c3d5",
+        "b7b5"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 119
+    },
+    {
+      "pair": 34,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "c3d5",
+        "b7b5"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 48
+    },
+    {
+      "pair": 35,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d2d4",
+        "h8g8"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 110
+    },
+    {
+      "pair": 35,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "d2d4",
+        "h8g8"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 64
+    },
+    {
+      "pair": 37,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6d4",
+        "b2b4"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "adjudicated: decisive score",
+      "plies": 86
+    },
+    {
+      "pair": 36,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f3e5",
+        "f8g7"
+      ],
+      "newScore": 0.5,
+      "result": "1/2-1/2",
+      "reason": "fifty-move rule",
+      "plies": 325
+    },
+    {
+      "pair": 36,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "g7g6",
+        "f3e5",
+        "f8g7"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 58
+    },
+    {
+      "pair": 37,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6d4",
+        "b2b4"
+      ],
+      "newScore": 0.5,
+      "result": "1/2-1/2",
+      "reason": "threefold repetition",
+      "plies": 205
+    },
+    {
+      "pair": 39,
+      "newColour": "white",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6b8",
+        "h1g1"
+      ],
+      "newScore": 0,
+      "result": "0-1",
+      "reason": "checkmate",
+      "plies": 72
+    },
+    {
+      "pair": 38,
+      "newColour": "white",
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6",
+        "b1c3",
+        "h7h6",
+        "f2f4"
+      ],
+      "newScore": 1,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 126
+    },
+    {
+      "pair": 39,
+      "newColour": "black",
+      "opening": [
+        "c2c4",
+        "c7c5",
+        "g1f3",
+        "g8f6",
+        "b1c3",
+        "b8c6",
+        "g2g3",
+        "c6b8",
+        "h1g1"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "adjudicated: decisive score",
+      "plies": 68
+    },
+    {
+      "pair": 38,
+      "newColour": "black",
+      "opening": [
+        "d2d4",
+        "g8f6",
+        "c2c4",
+        "g7g6",
+        "b1c3",
+        "h7h6",
+        "f2f4"
+      ],
+      "newScore": 0,
+      "result": "1-0",
+      "reason": "checkmate",
+      "plies": 55
+    }
+  ]
+}

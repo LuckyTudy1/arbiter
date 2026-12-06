@@ -679,6 +679,7 @@ function ChessCore(scope, config) {
     }
     for (i = 0; i < 8; i++) {
       d = KING_OFF[i];
+      // KING_OFF[0, 2, 5, 7] are the diagonals
       var slider = (i === 0 || i === 2 || i === 5 || i === 7) ? ATT_BISHOP : ATT_ROOK, type = slider === ATT_BISHOP ? B : R;
       for (t = ksq + d; onBoard(t); t += d) {
         p = bd[t];
@@ -691,6 +692,7 @@ function ChessCore(scope, config) {
       }
     }
   }
+
   var wPawnFiles = new Int8Array(8), bPawnFiles = new Int8Array(8);
   var wPawnRankMax = new Int8Array(8), bPawnRankMin = new Int8Array(8);
 

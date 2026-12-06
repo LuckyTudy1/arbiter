@@ -41,40 +41,6 @@ try {
   assert(uci.stdout.includes('readyok'));
   assert(/bestmove [a-h][1-8][a-h][1-8]/.test(uci.stdout));
   assert(uci.stdout.includes('info string evaluation classical'));
-  // The search runs on its own thread: isready and stop must answer during `go infinite`.
-  const live = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
-  let liveOut = '';
-  live.stdout.on('data', chunk => { liveOut += chunk; });
-  live.stdin.write('uci\nposition startpos\ngo infinite\n');
-  setTimeout(() => live.stdin.write('isready\n'), 300);
-  setTimeout(() => live.stdin.write('stop\n'), 600);
-  setTimeout(() => live.stdin.end('quit\n'), 900);
-  const liveTimer = setTimeout(() => { live.kill(); }, 8000);
-  live.on('exit', code => {
-    clearTimeout(liveTimer);
-    assert.strictEqual(code, 0, 'quit must end the engine after stop');
-    assert(/readyok[\s\S]*bestmove [a-h][1-8][a-h][1-8]/.test(liveOut), 'isready then bestmove during an infinite search: ' + liveOut.slice(-200));
-    console.log('ok platform: UCI stop/isready during infinite search');
-  });
-  // `go ponder` searches without a limit; after ponderhit the normal clock applies.
-  const ponder = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
-  let ponderOut = '', hitAt = 0;
-  ponder.stdout.on('data', chunk => {
-    ponderOut += chunk;
-    if (hitAt && /bestmove/.test(ponderOut) && !ponder.answered) { ponder.answered = Date.now() - hitAt; ponder.stdin.end('quit\n'); }
-  });
-  ponder.stdin.write('uci\nposition startpos moves e2e4\ngo ponder wtime 9000 btime 9000\n');
-  setTimeout(() => {
-    assert(!/bestmove/.test(ponderOut), 'no bestmove while pondering');
-    hitAt = Date.now(); ponder.stdin.write('ponderhit\n');
-  }, 700);
-  const ponderTimer = setTimeout(() => { ponder.kill(); }, 8000);
-  ponder.on('exit', code => {
-    clearTimeout(ponderTimer);
-    assert.strictEqual(code, 0, 'ponder search must end after ponderhit: ' + ponderOut.slice(-200));
-    assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
-    console.log('ok platform: go ponder and ponderhit');
-  });
   // The training CLI: a session, then a second run continuing from the saved state.
   const H = 8, tiny = E.makeNnue({ hidden: H, buckets: 2, inputWeights: Float32Array.from({ length: 768 * H }, (_, i) => Math.sin(i) * 0.1),
     hiddenBias: new Float32Array(H).fill(0.1), outputWeights: Float32Array.from({ length: 4 * H }, (_, i) => Math.cos(i) * 0.2), outputBias: [0, 0] });
@@ -95,3 +61,38 @@ try {
   assert.notStrictEqual(bad.status, 0, 'the CLI trains NNUE networks only');
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 console.log('ok platform: mate labels, isolated engines, UCI model loading, training CLI sessions and resume');
+// Timed UCI checks run last: the synchronous checks above would hold up their timers.
+// The search runs on its own thread: isready and stop must answer during `go infinite`.
+const live = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+let liveOut = '';
+live.stdout.on('data', chunk => { liveOut += chunk; });
+live.stdin.write('uci\nposition startpos\ngo infinite\n');
+setTimeout(() => live.stdin.write('isready\n'), 300);
+setTimeout(() => live.stdin.write('stop\n'), 600);
+setTimeout(() => live.stdin.end('quit\n'), 900);
+const liveTimer = setTimeout(() => { live.kill(); }, 8000);
+live.on('exit', code => {
+  clearTimeout(liveTimer);
+  assert.strictEqual(code, 0, 'quit must end the engine after stop');
+  assert(/readyok[\s\S]*bestmove [a-h][1-8][a-h][1-8]/.test(liveOut), 'isready then bestmove during an infinite search: ' + liveOut.slice(-200));
+  console.log('ok platform: UCI stop/isready during infinite search');
+});
+// `go ponder` searches without a limit; after ponderhit the normal clock applies.
+const ponder = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+let ponderOut = '', hitAt = 0;
+ponder.stdout.on('data', chunk => {
+  ponderOut += chunk;
+  if (hitAt && /bestmove/.test(ponderOut) && !ponder.answered) { ponder.answered = Date.now() - hitAt; ponder.stdin.end('quit\n'); }
+});
+ponder.stdin.write('uci\nposition startpos moves e2e4\ngo ponder wtime 9000 btime 9000\n');
+setTimeout(() => {
+  assert(!/bestmove/.test(ponderOut), 'no bestmove while pondering');
+  hitAt = Date.now(); ponder.stdin.write('ponderhit\n');
+}, 700);
+const ponderTimer = setTimeout(() => { ponder.kill(); }, 8000);
+ponder.on('exit', code => {
+  clearTimeout(ponderTimer);
+  assert.strictEqual(code, 0, 'ponder search must end after ponderhit: ' + ponderOut.slice(-200));
+  assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
+  console.log('ok platform: go ponder and ponderhit');
+});

@@ -61,18 +61,23 @@ function main() {
   fs.mkdirSync(opts.out, { recursive: true });
   const netFile = path.join(opts.out, 'network.json'), stateFile = path.join(opts.out, 'state.json');
   let state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : null;
-  let model = JSON.parse(fs.readFileSync(fs.existsSync(netFile) ? netFile : opts.net, 'utf8'));
-  A.decodeNnue(model);   // throws unless it is an Arbiter network
-  if (!state) state = { version: 2, rating: (model.metadata && model.metadata.rating) || 2500, generation: 0, sessions: [] };
-  console.log('Starting from ' + (fs.existsSync(netFile) ? netFile : opts.net) + ', estimated rating ' + state.rating);
+  // The network that plays now (null: the classical evaluation). Training
+  // starts from it, or from a network that begins as a copy of the classical
+  // evaluation.
+  const source = fs.existsSync(netFile) ? netFile : fs.existsSync(opts.net) ? opts.net : null;
+  let model = source ? JSON.parse(fs.readFileSync(source, 'utf8')) : null;
+  if (model) A.decodeNnue(model);   // throws unless it is an Arbiter network
+  if (!state) state = { version: 2, rating: (model && model.metadata && model.metadata.rating) || 2500, generation: 0, sessions: [] };
+  console.log('Starting from ' + (source || 'the classical evaluation') + ', estimated rating ' + state.rating);
 
   const engine = A.createEngine({ ttBits: 18 });
   const L = LearningCore(engine, () => A.createEngine({ ttBits: 16 }));
   for (let session = 0; session < opts.sessions; session++) {
-    const rng = L.createRNG(opts.seed + session * 7919), trainer = L.Trainer(model), positions = [];
+    const start = model || L.freshNetwork({ seed: opts.seed });
+    const rng = L.createRNG(opts.seed + session * 7919), trainer = L.Trainer(start), positions = [];
     const started = Date.now();
     let games = 0, learned = 0;
-    engine.loadNetwork(model);
+    engine.loadNetwork(start);
     while (positions.length < opts.positions) {
       const game = L.selfPlayGame(engine, rng, { softNodes: opts.softNodes, hardNodes: opts.hardNodes });
       games++;

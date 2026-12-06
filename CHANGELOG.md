@@ -41,6 +41,39 @@
   - Starting a game or opening a key moment brings the board back into view.
 - A checkmate on the board is shown as 1-0 or 0-1 instead of M0.
 - README screenshots.
+- The analysis board keeps searching the position on view for up to 20
+  seconds, showing each deeper line as it is found, and remembers the deepest
+  line when you come back to a position.
+- The Lab is rebuilt so training changes the engine:
+  - Arbiter plays itself with its current network and learns as it goes,
+    updating the network every 4,000 positions.
+  - On finishing (20,000 positions) or Stop, the new network plays a 40-game
+    match against the current one and is kept if it scores more than half.
+  - A kept network is used at once by the Arbiter bot, analysis, review and
+    hints, and the estimated rating moves by the match result, shrunk to
+    allow for luck.
+  - Sessions are listed with their results; positions are kept for the next
+    session; the network can be exported and imported.
+
+### Engine
+
+<!-- ENGINE -->
+- NNUE evaluation: 768 inputs from each side, a SCReLU hidden layer and 8
+  output buckets by piece count, updated incrementally during search. A
+  residual network adds a learned correction to the classical evaluation.
+- The UCI engine uses `arbiter-nnue.json` beside it when present; `EvalFile`
+  takes a network file, `classical` or `built-in`.
+- `think` accepts `softNodes` and `hardNodes` limits.
+
+### Training and testing
+
+- `tools/datagen.js` generates self-play positions on several cores.
+- `tools/nnue/train.c` trains networks on millions of positions with OpenMP;
+  `tools/nnue/pack.js` and `tools/nnue/annotate.js` prepare them.
+- `npm run train` runs the Lab's sessions from the command line. Its old
+  options and checkpoint format are gone.
+- New tests for the network format, incremental updates, residual networks,
+  the trainer and the Lab's worker.
 
 ## 3.1.0
 

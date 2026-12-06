@@ -217,6 +217,19 @@ function LearningCore(E, makeEngine) {
     };
   }
 
+  // A new residual network whose output starts at zero, so it plays exactly
+  // like the classical evaluation until it has learned something.
+  function freshNetwork(opts) {
+    opts = opts || {};
+    var H = pick(opts.hidden, 64), NB = pick(opts.buckets, 8), rng = createRNG(pick(opts.seed, 1));
+    var W = new Float32Array(768 * H);
+    for (var i = 0; i < W.length; i++) W[i] = (rng.next() * 2 - 1) * 0.12;
+    var B = new Float32Array(H);
+    for (i = 0; i < H; i++) B[i] = 0.1;
+    return E.makeNnue({ hidden: H, buckets: NB, residual: true, inputWeights: W, hiddenBias: B,
+      outputWeights: new Float32Array(NB * 2 * H), outputBias: new Float32Array(NB), metadata: { name: 'Classical start' } });
+  }
+
   /* ---------------- test matches ---------------- */
 
   // Rating difference from a score (0..1), and its 95% margin from the
@@ -286,7 +299,7 @@ function LearningCore(E, makeEngine) {
 
   return {
     version: VERSION, scale: SCALE, createRNG: createRNG, randomOpening: randomOpening,
-    selfPlayGame: selfPlayGame, features: features, prepare: prepare, Trainer: Trainer,
+    selfPlayGame: selfPlayGame, features: features, prepare: prepare, Trainer: Trainer, freshNetwork: freshNetwork,
     playMatch: playMatch, eloFromScore: eloFromScore, summarize: summarize
   };
 }

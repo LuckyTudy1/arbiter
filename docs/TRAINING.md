@@ -1,221 +1,170 @@
 # Training Arbiter
 
-Arbiter learns an optional neural correction to its classical evaluation.
-There are no pretrained weights in the repository. Until a candidate passes
-the arena gate, a fresh installation continues playing with the classical
-engine. Importing a model explicitly selects those weights without an arena.
+Arbiter can evaluate positions in two ways:
 
-## Browser workflow
+- **Classical**: hand-written rules (material, piece squares, mobility, king
+  safety, pawn structure, passed pawns).
+- **Network** (NNUE): a neural network trained on positions from Arbiter's own
+  games. A network can be **residual**, which means it learns a correction
+  that is added to the classical evaluation instead of the whole evaluation.
 
-1. Open `index.html` in a JavaScript-capable browser, or visit the hosted app.
-2. Open the **Lab** tab.
-3. Select **Start training**. Self-play, training and candidate matches run in
-   a separate worker, allowing the board to remain usable.
-4. Select **Stop** to end training. The unfinished generation is discarded;
-   completed generations remain saved in this browser.
-5. Select **Export checkpoint** to keep a durable backup or transfer learning
-   to another device. Select **Import** to restore a checkpoint or load a model.
+<!-- BUILT-IN -->
 
-The browser budget is fixed at 8 self-play games, 10 ms per move, depth at most
-3, 240 total plies per game, 4 Adam passes at learning rate 0.0001 on search
-labels, and a 5,000-position replay limit. The arena plays at most 200 games
-and tests 0 against +40 Elo, a coarser test than the CLI's, so that a browser
-generation finishes in reasonable time. Use the CLI for larger budgets. A checkpoint
-imported into the browser must contain no more than 20,000 replay positions;
-files larger than 20 MB are rejected.
+## The Lab (in the browser)
 
-Browser storage belongs to the current origin and browser profile. Switching
-hosts or browsers does not transfer it. Clearing site data removes it, and
-storage quotas may prevent saving. Export a checkpoint when the lab reports a
-saving problem. Browser training uses CPU and battery and requires Web Workers.
+The **Lab** tab trains the network on your device.
 
-**Export candidate** downloads the latest candidate from the current session.
-A candidate may have failed its arena and should not be assumed stronger.
-**Reset learning** restores the classical evaluator and replaces the local
-learning checkpoint. Export a backup before resetting progress you want to keep.
+1. Press **Start training**. Arbiter plays games against itself with the
+   current network, keeping the quiet positions of each game with the score
+   its search gave them and the result of the game.
+2. Every 4,000 positions it learns from the new ones, and keeps playing with
+   what it has learned.
+3. The session ends after 20,000 positions, or when you press **Stop and
+   save**. Arbiter then makes two more passes over the session's positions
+   and up to 10,000 saved from earlier sessions.
+4. The new network plays a 40-game match against the current one: 20
+   openings, each played once with each colour, both sides searching the same
+   number of nodes per move.
+5. If the new network scores **more than half the points**, it is kept: from
+   then on Arbiter plays (as the full-strength Arbiter bot), analyses, reviews
+   and hints with it. Otherwise the current network stays, and the session's
+   positions are saved for the next session.
 
-## Command-line workflow
+When there is no built-in network, the first session starts from a network
+whose output is zero, so it plays exactly like the classical evaluation until
+it has learned something; the test match is then against the classical
+evaluation.
 
-Node.js 14 or newer is required. No npm dependencies need to be installed.
-Run commands from the repository directory.
+### The estimated rating
 
-```sh
-npm run train -- --generations 1
-npm run train -- --continuous
+A kept network changes the estimated rating by the match result, allowing for
+luck. A 40-game match is noisy: its 95% margin is typically ±70 Elo. So the
+measured difference is multiplied by `30² / (30² + sd²)`, where `sd` is the
+match's standard error in Elo (margin ÷ 1.96), and capped at 50 points. With a
+typical margin this keeps about a sixth of the measured gain; a lucky +100 in
+a noisy match adds about 16 points. This is the posterior mean for a prior
+that most sessions change the strength by a few tens of points at most, so
+the rating does not drift up from lucky matches. The full-strength Arbiter bot
+shows this rating.
+
+### Saving
+
+Everything is saved in this browser (`localStorage`): the network, the
+rating, the session history and up to 10,000 positions. **Export network**
+downloads the network with its rating as JSON; **Import** loads one (also
+accepted by the UCI `EvalFile` option); **Reset to built-in** deletes what was
+trained here. Clearing site data deletes it too, so export networks you want
+to keep. Training uses CPU and battery and needs Web Workers.
+
+## The same training from the command line
+
+```bash
+npm run train -- --sessions 5
 ```
 
-Run `npm run train -- --help` for the command summary.
+Each session is the Lab's session: self-play, learning, a test match, and the
+network kept only if it scores more than half. Options: `--net FILE` (start
+network, default `arbiter-nnue.json`), `--out DIR` (default
+`.arbiter-training`; the current network is `network.json` and the history
+`state.json`, and a later run continues from them), `--positions N` per
+session (default 20000), `--pairs N` test-match pairs (default 20),
+`--soft-nodes N` and `--hard-nodes N` per self-play move (default 3000 and
+12000; test games search half as many) and `--seed N`.
 
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `--generations` | `1` | Completed generations to run |
-| `--continuous` | off | Continue until the process is stopped |
-| `--games` | `8` | Self-play games per generation |
-| `--arena-games` | `400` | Most candidate/champion games the gate may play; must be even |
-| `--movetime` | `10` | Maximum thinking time per move in milliseconds |
-| `--depth` | `3` | Maximum search depth |
-| `--max-plies` | `240` | Game cap, including opening-prefix plies |
-| `--epochs` | `4` | Passes over the training partition |
-| `--optimizer` | `adam` | `adam` (mini-batch Adam) or `sgd` |
-| `--learning-rate` | `0.0001` | Step size, greater than zero and at most one |
-| `--batch-size` | `32` | Positions per gradient step |
-| `--weight-decay` | `0` | Decoupled L2 decay per step, below one |
-| `--result-weight` | `0` | Share of the game result in each label, 0 to 1 |
-| `--gate` | `sprt` | `sprt` (sequential) or `hoeffding` (fixed sample) |
-| `--gate-elo0` | `0` | SPRT null hypothesis, in Elo |
-| `--gate-elo1` | `15` | SPRT alternative hypothesis, in Elo; above `--gate-elo0` |
-| `--replay-size` | `20000` | Maximum retained replay positions |
-| `--seed` | `1` | Unsigned 32-bit random seed |
-| `--output` | `.arbiter-training` | Destination directory |
-| `--resume` | automatic | Explicit checkpoint to read |
+## Training a network from scratch
 
-Larger budgets improve label depth and statistical power but cost more compute.
-For example:
+A strong network needs millions of positions, which takes hours of CPU time.
+These tools do that on a computer with several cores.
 
-```sh
-npm run train -- --continuous --games 128 --arena-games 2000 \
-  --movetime 100 --depth 8 --max-plies 400 --epochs 8 --replay-size 100000
+### 1. Generate positions
+
+```bash
+node tools/datagen.js --out data/gen1 --jobs 4
 ```
 
-The existing `OUTPUT/checkpoint.json` resumes automatically. Saved training
-settings are restored unless overridden by explicit flags. `--generations`
-and `--continuous` select how long this invocation runs.
+Each worker plays Arbiter against itself from 8 random opening moves, searching
+5,000 nodes per move (at most 20,000). Openings already worse than ±3 pawns are
+skipped. Positions where the side to move is in check, or the best move is a
+capture or promotion, are left out, as are scores past ±30 pawns. A game is
+adjudicated as won after 8 plies in a row scoring 10 pawns or more for the
+same side, and as drawn after 20 plies in a row within 0.1 pawns from ply 120
+on, or at 400 plies. Each line is:
 
-To import a browser checkpoint into a new output directory:
-
-```sh
-npm run train -- --resume /path/to/arbiter-checkpoint.json --output imported-run
+```
+<FEN> | <score in centipawns, White's view> | <result for White: 1, 0.5 or 0>
 ```
 
-`--resume` selects the input checkpoint; new files are written to `--output`.
-Use a separate output directory for each independent trainer. Ctrl-C may
-interrupt the current generation; the last completed checkpoint is retained.
-Each JSON file is replaced atomically, but the collection of output files is
-not a single filesystem transaction. Resume from `checkpoint.json`.
+Workers append to their own files, so a run can be stopped and restarted at
+any time. `--model FILE` plays with a network instead of the classical
+evaluation, for the next generation of data.
 
-| Output file | Contents |
-| --- | --- |
-| `checkpoint.json` | Champion, generation, replay, candidate continuation, RNG state and report |
-| `champion.json` | Raw playing network, or JSON `null` for classical evaluation |
-| `candidate.json` | Latest candidate network, or `null` when no candidate was trained |
-| `reports/generation-N.json` | Settings, losses, self-play outcomes and arena evidence |
+### 2. Train
 
-Generated training data is ignored by Git. Export and back up valuable runs
-separately; publishing source code does not publish trained weights.
+```bash
+gcc -O3 -march=native -fopenmp -o train tools/nnue/train.c -lm
+./train --hidden 128 --mirror --epochs 30 --batch 2048 --out net.bin data/gen1/*.txt
+node tools/nnue/pack.js net.bin arbiter-nnue.json --name gen1
+```
 
-## Labels, replay and model selection
+The trainer holds out the last 1% of each file (`--val`), which are whole games
+it does not train on, or the positions in `--valfile FILE`, and saves the
+epoch with the lowest validation loss. `--mirror` also trains on every
+position mirrored left to right (the network does not see castling rights,
+so this is the same evaluation problem). `--wd` adds weight decay.
 
-The default network has 768 sparse piece-square inputs, 32 clipped-ReLU hidden
-units and a shared scalar output for each colour-relative board view. The
-output difference adds a correction bounded to 2,000 centipawns. New networks
-have zero output weights, preserving the classical score before training.
-During search the hidden layer is kept per ply and updated incrementally from
-the parent position's values, falling back to a full refresh when needed. The
-network is trained with mini-batch Adam by default.
+For a residual network, first add the classical evaluation to each position:
 
-Self-play uses seeded opening prefixes. Sampled positions exclude check,
-capturing/promotion best moves, mate-like scores and incomplete search
-iterations. Scores become side-to-move probabilities with `sigmoid(cp / 400)`.
-By default the target is the search probability alone (`--result-weight 0`).
-A positive result weight mixes in the actual result of completed games. Capped
-games always use only the search probability; no draw is invented.
+```bash
+node tools/nnue/annotate.js data/gen1/*.txt --out data/gen1-annotated
+./train --residual --hidden 64 --mirror --out net.bin data/gen1-annotated/*.txt
+```
 
-Why search labels by default: five settings were trained from scratch on the
-same replay for 24 passes each. The replay came from a CLI self-play run (48
-games per generation, depth 5, 20 ms per move) and held several thousand
-positions. Each candidate then played 60 games against the classical
-evaluator at depth 3 and 10 ms per move. Held-out loss is measured against each
-row's own labels, so only rows with the same labels are comparable:
+### 3. Test
 
-| Labels | Optimizer | Held-out loss | Median correction | Score vs classical |
-| --- | --- | --- | --- | --- |
-| 50% result | Adam 1e-3 | 0.0371 → 0.0335 | 264 cp | 0.00 |
-| 50% result | Adam 1e-4 | 0.0371 → 0.0367 | 144 cp | 0.04 |
-| 50% result | Adam 1e-3, decay 0.05 | 0.0371 → 0.0321 | 252 cp | 0.02 |
-| search only | Adam 1e-4 | 0.0023 → 0.0020 | 28 cp | 0.29 |
-| search only | Adam 3e-4, decay 0.02 | 0.0023 → 0.0019 | 36 cp | 0.23 |
+A network is only better if it wins games. Test it against the classical
+evaluation at equal time per move:
 
-Lower held-out loss did not mean stronger play. Game results over a few
-thousand positions are noisy, and fitting them taught the network large
-corrections that ruined its play. Search labels kept the corrections small.
-No setting beat the classical evaluator from this little data; the gate
-correctly rejects such candidates. Larger runs and better labels (deeper
-searches) are the way forward.
+```bash
+npm run sprt -- --base arbiter-engine.js --base-option EvalFile=classical \
+  --new-option EvalFile=/full/path/arbiter-nnue.json --movetime 100
+```
 
-Replay retains a bounded number of recent positions. Whole games receive
-permanent training or held-out partitions. Reports include mean squared error
-and cross-entropy for both partitions. Rejected candidate weights continue
-training in later generations while the playing champion remains selected.
-When the champion changes, candidate continuation starts from that champion.
+Copy a network that passes to `arbiter-nnue.json` at the repository root and
+run `npm run build`: the page and the UCI engine then use it by default.
 
-The arena reuses each opening with colours reversed and applies the same
-search budget to both models. The default gate is a **sequential probability
-ratio test** on opening pairs. It uses the pentanomial model: each pair scores
-0, ½, 1, 1½ or 2 points. It tests H0, the candidate is `--gate-elo0` Elo
-stronger (0 by default), against H1, the candidate is `--gate-elo1` Elo
-stronger (15 by default), with 5% error rates for both.
+## The network
 
-- The arena stops as soon as the log-likelihood ratio crosses a bound.
-- It plays at least 40 games before any decision.
-- A candidate is promoted only when H1 is accepted.
-- A ply-capped game counts as a candidate loss, so unfinished games can never
-  help a candidate.
-- When the arena reaches `--arena-games` without a decision, the champion
-  stays.
+| | |
+|---|---|
+| Inputs | 768: each piece (6 kinds, 2 colours) on each square, seen from each side; own pieces first, Black's board flipped |
+| Hidden layer | `hidden` units (16 to 1024), one accumulator per side sharing the weights, SCReLU activation (`clamp(x, 0, 1)²`) |
+| Output | 8 buckets chosen by the number of pieces on the board: `bucket = floor((pieces − 2) × 8 / 31)` |
+| Evaluation | `400 × (bias + Σ w·act(side to move) + Σ w·act(other side))` centipawns, plus the classical evaluation for a residual network |
 
-`--gate hoeffding` restores the older rule. It requires at least 40 completed
-games in complete colour pairs, no incomplete pair, and a 95% lower confidence
-bound on the candidate's score above 50%. Reported intervals apply to one
-arena, not the history of repeatedly testing candidates.
+The accumulators are updated incrementally as moves are made and unmade in the
+search, so a network with 128 hidden units searches about as fast as the
+classical evaluation.
 
-The same statistics power `npm run sprt` (see the development guide) for
-testing engine changes.
+Training minimises `(sigmoid(out) − target)²` with Adam, where
 
-Timed search can produce different games on different hardware or under
-variable CPU load even with the same seed. The seed fixes the random choices,
-not all timing-dependent search behavior. A loaded network adds evaluation
-cost; any learned improvement must outweigh that cost in equal-budget games.
+```
+target = 0.75 × sigmoid(score / 400) + 0.25 × result
+```
 
-## Playing with trained weights
+both from the side to move's view. The JSON format (`"format": "arbiter-nnue"`)
+stores each weight tensor as base64 little-endian 16-bit integers with a scale.
+The same code (`training.js`) trains in the Lab, in `tools/train.js` and in
+the tests, and its loss matches the engine's own evaluation.
 
-UCI `EvalFile` accepts a raw model such as `champion.json` or `candidate.json`.
-It does not accept a full training checkpoint.
+## Playing with a network (UCI)
+
+The UCI engine uses `arbiter-nnue.json` beside `arbiter-engine.js` when it
+exists. `EvalFile` chooses another:
 
 ```text
-uci
-setoption name EvalFile value /full/path/to/champion.json
-isready
-position startpos
-go movetime 3000
+setoption name EvalFile value /full/path/to/network.json
+setoption name EvalFile value classical
+setoption name EvalFile value built-in
 ```
 
-Use `setoption name EvalFile value <none>` to return to classical evaluation.
-The browser imports either a raw model or a full checkpoint. Raw models carry
-weights; checkpoints also carry replay and training progress.
-
-## Measuring strength
-
-```sh
-npm run match -- --opponent /path/to/stockfish --games 200 --movetime 1000 \
-  --model .arbiter-training/champion.json --out match.json --pgn match.pgn
-```
-
-The external opponent must speak UCI. `--opponent-arg` passes an argument to
-its executable and may be repeated. `--opponent-elo 3000` is supported only
-when the opponent advertises `UCI_LimitStrength` and `UCI_Elo`.
-Run `npm run match -- --help` for all options.
-
-For reference, the repository includes the reports from
-`docs/benchmarks/`: Arbiter 3.0 and 3.1 against Stockfish 16 with
-`--opponent-elo 2100` at 200 ms per move from 60 seeded openings.
-
-Capped games are unscored. Relative Elo is calculated from complete opening
-pairs; when games are capped, that estimate describes only those completed
-pairs and may be biased by which games finished. Increase the cap before
-using such results to judge strength. JSON `null` at an Elo interval endpoint
-means an unbounded endpoint.
-
-3000+ Elo remains an unverified development goal. An opponent's `UCI_Elo`
-setting is not independent rating evidence. Establish absolute strength with
-rated opponents, published hardware/time controls, balanced openings and
-sufficient completed games. Keep match reports alongside model checkpoints.
+<!-- RESULTS -->

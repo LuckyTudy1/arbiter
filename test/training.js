@@ -137,6 +137,13 @@ assert(Math.abs(residualTrainer.loss(residualTrainer.prepare(samples)) - residua
 assert.strictEqual(residualTrainer.model().residual, true);
 A.loadNetwork(null);
 
+// A fresh network starts as an exact copy of the classical evaluation.
+const start = L.freshNetwork({ seed: 4 });
+assert.strictEqual(start.residual, true);
+A.loadNetwork(start);
+for (const fen of fens) assert.strictEqual(A.evaluate(new A.Position(fen)), A.evaluateClassical(new A.Position(fen)));
+A.loadNetwork(null);
+
 // Test matches: paired games, a score and a margin.
 const match = L.playMatch(trained, net, { pairs: 2, softNodes: 200, hardNodes: 800, maxPlies: 40, seed: 2 });
 assert.strictEqual(match.games, 4);

@@ -17,7 +17,18 @@
   var state = fresh(), worker = null, finishing = false, lastProgress = null;
 
   function fresh() { return { version: 2, model: null, rating: builtInRating, generation: 0, positions: 0, sessions: [], replay: [] }; }
+  // The network Arbiter plays with: one kept from training here, else the
+  // built-in one (null means the classical evaluation).
   function currentModel() { return state.model || builtIn; }
+  // Training starts from it, or with no network at all from a network that
+  // begins as an exact copy of the classical evaluation.
+  var startNet = null;
+  function trainingStart() {
+    if (currentModel()) return currentModel();
+    if (!startNet) startNet = LearningCore(self.ChessAPI).freshNetwork({ seed: 1 });
+    return startNet;
+  }
+  function baseName() { return builtIn ? (builtIn.metadata && builtIn.metadata.name) || 'the built-in network' : 'the classical evaluation'; }
 
   var panel = document.createElement('section');
   panel.id = 'learnLab';
@@ -25,7 +36,7 @@
   panel.innerHTML =
     '<div class="lab-model"><div class="lab-model-name" id="labName"></div>' +
     '<div class="lab-stats"><div><b id="labRating"></b><span>Estimated rating</span></div>' +
-    '<div><b id="labGen"></b><span>Sessions kept</span></div><div><b id="labPositions"></b><span>Positions learned here</span></div></div></div>' +
+    '<div><b id="labGen"></b><span>Sessions kept</span></div><div><b id="labPositions"></b><span>Positions played here</span></div></div></div>' +
     '<div id="learnStatus" class="lab-status" role="status" aria-live="polite"></div>' +
     '<div class="progress lab-progress" hidden><i id="labBar"></i></div>' +
     '<div class="actions"><button class="btn primary" id="learnStart">Start training</button><button class="btn" id="learnStop" disabled>Stop and save</button></div>' +
@@ -72,11 +83,13 @@
   function signed(n) { return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(Math.round(n)); }
   function renderModel() {
     var model = currentModel(), meta = (model && model.metadata) || {};
-    el('labName').textContent = !model ? 'Classical evaluation (no network found)'
-      : (state.model ? 'Your network · trained from ' + (meta.base || meta.name || 'the built-in network') : 'Built-in network · ' + (meta.name || 'Arbiter NNUE'));
+    el('labName').textContent = !model ? 'Classical evaluation · training adds a network that learns corrections to it'
+      : (state.model ? 'Your network · trained from ' + (meta.base || baseName()) : 'Built-in network · ' + (meta.name || 'Arbiter NNUE'));
     el('labRating').textContent = fmt(state.rating);
     el('labGen').textContent = String(state.generation);
     el('labPositions').textContent = fmt(state.positions);
+    el('learnExport').disabled = !model || !!worker;
+    el('learnReset').textContent = builtIn ? 'Reset to built-in' : 'Reset';
     var list = el('labHistory');
     list.innerHTML = '';
     if (!state.sessions.length) { list.innerHTML = '<div class="lab-empty">No sessions yet.</div>'; return; }
@@ -105,7 +118,7 @@
     el('learnReset').disabled = running;
   }
   function idleText() {
-    return currentModel() ? 'Ready. Press Start training to improve the network.' : 'No network is available to train.';
+    return 'Ready. Press Start training to improve ' + (currentModel() ? 'the network.' : 'on the classical evaluation.');
   }
   renderModel();
   status(idleText());
@@ -128,7 +141,7 @@
     }
     function start(d) {
       A.loadNetwork(d.model);
-      job = { champion: d.model, target: d.target, positions: [], games: 0, learned: 0, loss: null,
+      job = { champion: d.champion === undefined ? d.model : d.champion, target: d.target, positions: [], games: 0, learned: 0, loss: null,
         trainer: L.Trainer(d.model), rng: L.createRNG(d.seed), started: Date.now(), replay: (d.replay || []).map(parse) };
       setTimeout(loop, 0);
     }
@@ -184,7 +197,7 @@
   }
 
   el('learnStart').onclick = function () {
-    if (worker || !currentModel()) return;
+    if (worker) return;
     var url;
     try {
       var source = 'var ChessCore = ' + ChessCore.toString() + ';\nChessCore(undefined, { ttBits: 18 });\n' + LearningCore.toString() + '\n(' + workerMain.toString() + ')();';
@@ -206,7 +219,7 @@
       else if (d.type === 'done') done(d);
     };
     worker.onerror = function (event) { end(); status('Training stopped with an error: ' + (event.message || 'the worker failed') + '. Nothing was changed.'); };
-    worker.postMessage({ cmd: 'start', model: currentModel(), target: SESSION_POSITIONS, seed: Date.now() >>> 0, replay: state.replay });
+    worker.postMessage({ cmd: 'start', model: trainingStart(), champion: currentModel(), target: SESSION_POSITIONS, seed: Date.now() >>> 0, replay: state.replay });
   };
   el('learnStop').onclick = function () {
     if (!worker || finishing) return;
@@ -231,7 +244,7 @@
       var sd = Math.max(1, m.margin / 1.96), shrink = 30 * 30 / (30 * 30 + sd * sd);
       change = Math.max(0, Math.min(50, Math.round(m.elo * shrink)));
       state.model = d.candidate;
-      state.model.metadata = Object.assign({}, state.model.metadata, { base: (builtIn && builtIn.metadata && builtIn.metadata.name) || 'built-in' });
+      state.model.metadata = Object.assign({}, state.model.metadata, { base: (state.model.metadata && state.model.metadata.base) || baseName() });
       state.rating += change;
       state.generation++;
     }
@@ -283,9 +296,9 @@
     reader.readAsText(file);
   };
   el('learnReset').onclick = function () {
-    if (!confirm('Go back to the built-in network? Networks trained in this browser will be deleted.')) return;
+    if (!confirm((builtIn ? 'Go back to the built-in network?' : 'Go back to the classical evaluation?') + ' Networks trained in this browser will be deleted.')) return;
     state = fresh();
     save(); apply(); renderModel();
-    status('Back to the built-in network.');
+    status(builtIn ? 'Back to the built-in network.' : 'Back to the classical evaluation.');
   };
 })();

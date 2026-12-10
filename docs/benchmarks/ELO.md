@@ -117,6 +117,7 @@ times on an idle machine, took 3365 ms on average before and 3115 ms after
 | 2 | Correction history: the static evaluation is corrected by how far searches of positions with the same pawn structure came out above or below it | 5+0.05 | 1496 | 501 / 581 / 414 | +20 ± 14 | H1 accepted (LLR 2.97, bounds ±2.94, elo1 10) | Yes |
 | 3 | ProbCut: at depth ≥ 5 a capture that still beats beta + 200 in a search 4 plies shallower cuts the node | 5+0.05 | 1920 | 578 / 787 / 555 | +4 ± 12 | Stopped undecided (LLR −0.24) | No |
 | 4 | Speed-ups only: null-move hashing, king-zone table and piece list in the evaluation, fewer allocations. Node counts, moves and scores identical at fixed depth on 700 positions (WAC and STS) | — | — | — | not played | none (same search) | Yes |
+| 5 | Four search changes tested together: capture history for ordering captures, one more reduction at expected cut nodes, one more reduction for quiet moves when the hash move is a capture, and searching a non-singular hash move one ply shallower when its stored score already beats beta | 5+0.05 | 2120 | 642 / 868 / 610 | +5 ± 11 | Stopped undecided (LLR 0.07); the run was resumed once after the machine restarted at game 320 | No |
 
 ## Re-check against Stockfish
 
@@ -135,7 +136,10 @@ To check a new version cheaply, play the one level where the last version
 scored closest to 50%: 120 games there pin the rating to about ±60.
 
 Self-play tests between two versions use `tools/elo/sprt.sh NEW BASE [TC] [ELO1]`
-(both snapshots made with `engine.sh`).
+(both snapshots made with `engine.sh`). If a run is interrupted, fastchess
+has saved its state in `$ELO_DIR/config.json`;
+`./fastchess/fastchess -config file=config.json` (from `$ELO_DIR`) carries on
+with the same counts and appends to the same PGN.
 
 The tactics check uses `tools/elo/epdtest.js`:
 

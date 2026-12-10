@@ -46,14 +46,26 @@
   line when you come back to a position.
 - The Lab is rebuilt so training changes the engine:
   - Arbiter plays itself with its current network and learns as it goes,
-    updating the network every 4,000 positions.
-  - On finishing (20,000 positions) or Stop, the new network plays a 40-game
-    match against the current one and is kept if it scores more than half.
-  - A kept network is used at once by the Arbiter bot, analysis, review and
-    hints, and the estimated rating moves by the match result, shrunk to
-    allow for luck.
-  - Sessions are listed with their results; positions are kept for the next
-    session; the network can be exported and imported.
+    updating the network every 4,000 positions. Every tenth game is held
+    back.
+  - On finishing (20,000 positions) or Stop, the new network must predict
+    the held-back games better than the current evaluation, then show it is
+    stronger in a test match at equal thinking time. The match stops once the
+    result is clear (at most 80 games).
+  - Only then is it kept: it is used at once by the Arbiter bot, analysis,
+    review and hints, and the estimated rating moves by the match result,
+    shrunk to allow for luck.
+  - Sessions are listed with their results; positions are kept for later
+    sessions (up to 20,000); the network can be exported and imported.
+  - An earlier build of this Lab kept a network that scored more than half
+    the points in 40 games at equal *nodes*. A network slows the search by 20
+    to 40%, and at equal time such networks lost clearly to the classical
+    evaluation (one kept network: −91 Elo, −143 to −43, over 60 pairs at
+    60 ms a move), while the shown rating went up. Networks kept that way are
+    set aside, with a note in the Lab; their positions are kept.
+  - The trainer fits the loss scale of a residual network to the classical
+    evaluation first, so the network learns corrections rather than
+    stretching the classical scores.
 
 ### Engine
 
@@ -87,19 +99,44 @@
 - The UCI engine uses `arbiter-nnue.json` beside it when present; `EvalFile`
   takes a network file, `classical` or `built-in`.
 - `think` accepts `softNodes` and `hardNodes` limits.
+- Measured rating: **2618 ± 47** on Stockfish 16's `UCI_Elo` scale at 10+0.1
+  (240 games at `UCI_Elo` 2500 and 2700), from 2570 ± 47 before the changes
+  below (760 games). Method, settings, games and a ledger of every change
+  tested are in docs/benchmarks/ELO.md.
+- Clock games: time is planned from the remaining time and increment with a
+  soft and a hard limit; the soft limit stretches while the best move keeps
+  changing or the score falls and shrinks once the move is settled. New UCI
+  option `Move Overhead` (default 30 ms). Together with a cache of classical
+  evaluations: +106 ± 33 Elo in self-play at 10+0.1 (274 games, SPRT).
+- Correction history: the static evaluation is corrected by what searches of
+  positions with the same pawn structure found: +20 ± 14 Elo in self-play at
+  5+0.05 (1496 games, SPRT).
+- Null-move hashing, the evaluation's king zones and piece list, and fewer
+  allocations: the same search, 8% faster.
+- Tested and not kept (undecided after about 2,000 games each): ProbCut, and
+  a bundle of capture history, cut-node reductions, a reduction after a
+  capture hash move and negative singular extensions.
 
 ### Training and testing
 
 - `tools/datagen.js` generates self-play positions on several cores.
 - `tools/nnue/train.c` trains networks on millions of positions with OpenMP;
   `tools/nnue/pack.js` and `tools/nnue/annotate.js` prepare them.
-- `npm run train` runs the Lab's sessions from the command line. Its old
-  options and checkpoint format are gone.
+- `npm run train` runs the Lab's sessions from the command line, with the
+  same held-back games and test. Its old options and checkpoint format are
+  gone; a training folder from the earlier build is set aside.
+- Test matches in `training.js` give both sides equal thinking time (the
+  slower side searches fewer nodes) and can stop early with a sequential
+  test (`sprt` option).
 - `npm run tune` (`tools/tune.js`) fits the classical evaluation's weights to
   self-play positions; `test/tune.js` checks it reads positions exactly as
   the engine evaluates them.
 - `test/platform.js` runs its timed UCI checks after the blocking ones, so a
-  slow machine no longer fails the ponder check.
+  slow machine no longer fails the ponder check, and checks clock-based time
+  limits and `Move Overhead`.
+- `tools/elo/` measures the rating against Stockfish with fastchess
+  (`setup.sh`, `engine.sh`, `level.sh`, `sprt.sh`, `analyze.py`,
+  `epdtest.js`); see docs/benchmarks/ELO.md.
 - New tests for the network format, incremental updates, residual networks,
   the trainer and the Lab's worker.
 

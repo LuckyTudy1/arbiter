@@ -53,8 +53,13 @@ try {
     assert.strictEqual(cli.status, 0, cli.stderr + cli.stdout);
     const state = JSON.parse(fs.readFileSync(path.join(output, 'state.json')));
     assert.strictEqual(state.sessions.length, run);
-    assert(state.sessions[run - 1].positions >= 200);
-    assert.strictEqual(state.sessions[run - 1].match.games, 2);
+    const last = state.sessions[run - 1];
+    assert(last.positions >= 200);
+    assert(typeof last.loss === 'number' && typeof last.startLoss === 'number', 'a session checks itself on held-out games');
+    // A test match is played only when the held-out games improved.
+    if (last.loss < last.startLoss) assert.strictEqual(last.match.games, 2);
+    else assert.strictEqual(last.match, null);
+    assert.strictEqual(last.kept, false, 'one pair of games cannot show a network is stronger');
     assert.strictEqual(fs.existsSync(path.join(output, 'network.json')), state.generation > 0);
   }
   const bad = spawnSync(process.execPath, [cliPath, '--net', modelPath, '--out', path.join(dir, 'bad')], { encoding: 'utf8', timeout: 10000 });
@@ -95,4 +100,22 @@ ponder.on('exit', code => {
   assert.strictEqual(code, 0, 'ponder search must end after ponderhit: ' + ponderOut.slice(-200));
   assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
   console.log('ok platform: go ponder and ponderhit');
+});
+// A clock (wtime/btime) gives a soft and a hard limit: with 3 s left and no
+// increment the move must come well inside the hard limit (30% of the clock).
+const clock = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+let clockOut = '', clockAt = 0;
+clock.stdout.on('data', chunk => {
+  clockOut += chunk;
+  if (!clockAt && /readyok/.test(clockOut)) { clockAt = Date.now(); clock.stdin.write('position startpos moves e2e4\ngo wtime 3000 btime 3000\n'); }
+  if (clockAt && /bestmove/.test(clockOut) && !clock.answered) { clock.answered = Date.now() - clockAt; clock.stdin.end('quit\n'); }
+});
+clock.stdin.write('uci\nsetoption name Move Overhead value 50\nisready\n');
+const clockTimer = setTimeout(() => { clock.kill(); }, 8000);
+clock.on('exit', code => {
+  clearTimeout(clockTimer);
+  assert.strictEqual(code, 0, 'clock search must end: ' + clockOut.slice(-200));
+  assert(/option name Move Overhead type spin default 30/.test(clockOut), 'Move Overhead option advertised');
+  assert(clock.answered > 0 && clock.answered < 1200, 'bestmove inside the hard limit for 3 s left: ' + clock.answered);
+  console.log('ok platform: clock time limits and Move Overhead');
 });

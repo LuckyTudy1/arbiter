@@ -84,6 +84,7 @@ function ChessCore(scope, config) {
     this.pieces = 0;      // pieces on the board, kings included
     this.hash = 0;
     this.hash2 = 0;
+    this.pawnHash = 0;   // pawns only, for the correction history
     this.history = [];
     this.repList = [];
     // Neural accumulators indexed by ply (history length); see accumulatorFor.
@@ -125,6 +126,7 @@ function ChessCore(scope, config) {
     this.accVer = [];
     this.hash = this.computeHash();
     this.hash2 = this.computeHash2();
+    this.pawnHash = this.computePawnHash();
     this.repList = [this.hash];
   };
 
@@ -163,6 +165,16 @@ function ChessCore(scope, config) {
     if (this.side === BLACK) h ^= ZSIDE;
     h ^= ZCASTLE[this.castling];
     if (this.ep >= 0) h ^= ZEP[this.ep];
+    return h >>> 0;
+  };
+
+  Position.prototype.computePawnHash = function () {
+    var h = 0;
+    for (var sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) continue;
+      var p = this.board[sq];
+      if ((p & 7) === P) h ^= ZP[p][sq];
+    }
     return h >>> 0;
   };
 
@@ -228,9 +240,8 @@ function ChessCore(scope, config) {
         var startRank = us === WHITE ? 1 : 6;
         var promoRank = us === WHITE ? 6 : 1;
         var rank = sq >> 4;
-        var caps = [dir - 1, dir + 1];
         for (i = 0; i < 2; i++) {
-          t = sq + caps[i];
+          t = sq + dir - 1 + 2 * i;
           if (!onBoard(t)) continue;
           tp = bd[t];
           if (tp && (tp & BLACK) === them) {
@@ -320,20 +331,21 @@ function ChessCore(scope, config) {
 
     this.history.push({
       move: m, piece: pc, castling: this.castling, ep: this.ep, half: this.half,
-      hash: this.hash, hash2: this.hash2, kw: this.kings[0], kb: this.kings[1], full: this.full
+      hash: this.hash, hash2: this.hash2, pawn: this.pawnHash, kw: this.kings[0], kb: this.kings[1], full: this.full
     });
 
-    var h = this.hash, h2 = this.hash2;
+    var h = this.hash, h2 = this.hash2, ph = this.pawnHash;
     if (this.ep >= 0) { h ^= ZEP[this.ep]; h2 ^= ZEP2[this.ep]; }
     h ^= ZCASTLE[this.castling]; h2 ^= ZCASTLE2[this.castling];
 
     if (mEp(m)) {
       var capSq = to + (us === WHITE ? -16 : 16);
-      h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq];
+      h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq]; ph ^= ZP[bd[capSq]][capSq];
       bd[capSq] = EMPTY;
       this.pieces--;
     } else if (mCap(m)) {
       h ^= ZP[bd[to]][to]; h2 ^= ZP2[bd[to]][to];
+      if ((bd[to] & 7) === P) ph ^= ZP[bd[to]][to];
       this.pieces--;
     }
 
@@ -342,6 +354,7 @@ function ChessCore(scope, config) {
     var placed = mPromo(m) ? (mPromo(m) | us) : pc;
     bd[to] = placed;
     h ^= ZP[placed][to]; h2 ^= ZP2[placed][to];
+    if (type === P) { ph ^= ZP[pc][from]; if (placed === pc) ph ^= ZP[pc][to]; }
 
     if (type === K) {
       this.kings[us === WHITE ? 0 : 1] = to;
@@ -379,6 +392,7 @@ function ChessCore(scope, config) {
     h ^= ZSIDE; h2 ^= ZSIDE2;
     this.hash = h >>> 0;
     this.hash2 = h2 >>> 0;
+    this.pawnHash = ph >>> 0;
     this.repList.push(this.hash);
 
     if (this.attacked(this.kings[us === WHITE ? 0 : 1], them)) {
@@ -422,6 +436,7 @@ function ChessCore(scope, config) {
     this.full = rec.full;
     this.hash = rec.hash;
     this.hash2 = rec.hash2;
+    this.pawnHash = rec.pawn;
     this.kings[0] = rec.kw;
     this.kings[1] = rec.kb;
     if (this.repList.length > 1) this.repList.pop();
@@ -665,6 +680,18 @@ function ChessCore(scope, config) {
   var ATT_PAWN = 1, ATT_KNIGHT = 2, ATT_ROOK = 4, ATT_QUEEN = 8, ATT_KING = 16, ATT_BISHOP = 32;
   var ATT_MINOR = ATT_KNIGHT | ATT_BISHOP;
   var evalPieces = new Int16Array(32), evalPassed = new Int16Array(16);
+  // every occupied square, in board order (filled by pass 1)
+  var evalOccupied = new Int16Array(32);
+  // squares next to (or on) each king: nearKing[sq] bit 1 = white king, 2 = black king
+  var nearKing = new Int8Array(128);
+  function markKingZone(ksq, bit) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] |= bit; }
+    nearKing[ksq] |= bit;
+  }
+  function clearKingZone(ksq) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] = 0; }
+    nearKing[ksq] = 0;
+  }
   var checkMg = 0, checkEg = 0;
 
   // Safe checks against the king on ksq, added to checkMg/checkEg with sign.
@@ -709,13 +736,14 @@ function ChessCore(scope, config) {
     bPawnAtt.fill(0);
     wAttacks.fill(0);
     bAttacks.fill(0);
-    var nPieces = 0, nPassed = 0;
+    var nPieces = 0, nPassed = 0, nOcc = 0;
 
     /* pass 1: pawn skeleton, material counts */
     for (sq = 0; sq < 128; sq++) {
       if (sq & 0x88) continue;
       pc = bd[sq];
       if (!pc) continue;
+      evalOccupied[nOcc++] = sq;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       if (type === P) {
@@ -739,19 +767,19 @@ function ChessCore(scope, config) {
 
     var wKing = pos.kings[0], bKing = pos.kings[1];
     var wAttackUnits = 0, bAttackUnits = 0;
+    markKingZone(wKing, 1); markKingZone(bKing, 2);
 
     /* pass 2: per-piece evaluation */
-    for (sq = 0; sq < 128; sq++) {
-      if (sq & 0x88) continue;
+    for (var oi = 0; oi < nOcc; oi++) {
+      sq = evalOccupied[oi];
       pc = bd[sq];
-      if (!pc) continue;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       var black = (pc & BLACK) !== 0;
       var idx = black ? ((7 - r) * 8 + f) : (r * 8 + f);
       var vmg = MAT_MG[type] + PST_MG[type][idx];
       var veg = MAT_EG[type] + PST_EG[type][idx];
-      var oppKing = black ? wKing : bKing;
+      var oppKing = black ? wKing : bKing, oppZone = black ? 1 : 2;
       var oppPawnAtt = black ? wPawnAtt : bPawnAtt;
       var ownPawnAtt = black ? bPawnAtt : wPawnAtt;
       var ownAttacks = black ? bAttacks : wAttacks;
@@ -796,7 +824,7 @@ function ChessCore(scope, config) {
             if (tp && ((tp & BLACK) !== 0) === black) continue;
             if (oppPawnAtt[t]) continue;
             mob++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[N];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[N];
           }
           if (mob > 8) mob = 8;
           vmg += MOB_N_MG[mob]; veg += MOB_N_EG[mob];
@@ -808,7 +836,7 @@ function ChessCore(scope, config) {
               tp = bd[t];
               if (tp && ((tp & BLACK) !== 0) === black) break;
               if (!oppPawnAtt[t]) mob++;
-              if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[B];
+              if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[B];
               if (tp) break;
               t += d;
             }
@@ -842,7 +870,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobR++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[R];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[R];
             if (tp) break;
             t += d;
           }
@@ -864,7 +892,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobQ++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[Q];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[Q];
             if (tp) break;
             t += d;
           }
@@ -895,6 +923,8 @@ function ChessCore(scope, config) {
       if (black) { mg -= vmg; eg -= veg; bAttackUnits += attUnits; }
       else { mg += vmg; eg += veg; wAttackUnits += attUnits; }
     }
+
+    clearKingZone(wKing); clearKingZone(bKing);
 
     /* pass 3: threats, now that every attack is known */
     for (i = 0; i < nPieces; i++) {
@@ -1275,10 +1305,22 @@ function ChessCore(scope, config) {
     return score > 20000 ? 20000 : score < -20000 ? -20000 : score;
   }
 
+  // Classical evaluations by position: it depends on nothing the two hashes
+  // do not cover, and the weights never change, so entries never go stale.
+  var EC_SIZE = 1 << 16;
+  var ecHash = new Int32Array(EC_SIZE), ecHash2 = new Int32Array(EC_SIZE), ecValue = new Int32Array(EC_SIZE);
+  function classicalCached(pos) {
+    var i = pos.hash & (EC_SIZE - 1), h2 = pos.hash2 | 1;
+    if (ecHash2[i] === h2 && ecHash[i] === (pos.hash | 0)) return ecValue[i];
+    var v = evaluateClassical(pos);
+    ecHash[i] = pos.hash | 0; ecHash2[i] = h2; ecValue[i] = v;
+    return v;
+  }
+
   function evaluate(pos) {
     var model = activeNetwork;
     if (model && model.nnue) return evaluateNnue(pos, model);
-    var baseline = evaluateClassical(pos);
+    var baseline = classicalCached(pos);
     if (!model) return baseline;
     var index = accumulatorFor(pos, model), w = pos.accW[index], b = pos.accB[index];
     var raw = 0, out = model.outputWeights;
@@ -1578,6 +1620,18 @@ function ChessCore(scope, config) {
   function histUpdate(table, i, bonus) { table[i] += bonus - table[i] * Math.abs(bonus) / HIST_MAX; }
   var counterMove = new Int32Array(16 * 128);
   var evalStack = new Int32Array(MAX_PLY + 8);
+  // Correction history: how far searches have found the static evaluation to
+  // be off in positions with this pawn structure and side to move, as a
+  // running average in 1/256 pawn units, added to later static evaluations.
+  var CORR_SIZE = 16384, CORR_GRAIN = 256, CORR_LIMIT = 64 * CORR_GRAIN;
+  var corrHist = new Int32Array(2 * CORR_SIZE);
+  function corrIndex(pos) { return (pos.side ? CORR_SIZE : 0) + (pos.pawnHash & (CORR_SIZE - 1)); }
+  function corrected(pos, ev) { return ev + (corrHist[corrIndex(pos)] / CORR_GRAIN | 0); }
+  function corrUpdate(pos, diff, depth) {
+    var i = corrIndex(pos), w = Math.min(16, depth + 1);
+    var v = (corrHist[i] * (256 - w) + diff * CORR_GRAIN * w) / 256 | 0;
+    corrHist[i] = v > CORR_LIMIT ? CORR_LIMIT : v < -CORR_LIMIT ? -CORR_LIMIT : v;
+  }
 
   var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false, depthDone = 0, hardNodes = 0;
   // Optional shared Int32Array: a non-zero first element stops the search from another thread.
@@ -1597,7 +1651,7 @@ function ChessCore(scope, config) {
 
   function clearTT() {
     ttKey.fill(0); ttMove.fill(0); ttScore.fill(0); ttDepth.fill(0); ttFlag.fill(0); ttEval.fill(NO_EVAL);
-    historyTbl.fill(0); counterMove.fill(0); contHist.fill(0);
+    historyTbl.fill(0); counterMove.fill(0); contHist.fill(0); corrHist.fill(0);
     for (var i = 0; i < killers.length; i++) { killers[i][0] = 0; killers[i][1] = 0; }
   }
 
@@ -1672,8 +1726,12 @@ function ChessCore(scope, config) {
     ttFlag[slot] = flag;
   }
 
+  // One score buffer per ply: a node's scores are only used by its own move
+  // loop, and every search below it runs at a higher ply.
+  var scoreBuf = [];
+  for (var sbi = 0; sbi <= MAX_PLY + 1; sbi++) scoreBuf.push(new Int32Array(256));
   function scoreMoves(pos, moves, ttM, ply, counterKey, contKey) {
-    var scores = new Int32Array(moves.length);
+    var scores = moves.length <= 256 ? scoreBuf[ply] : new Int32Array(moves.length);
     var k0 = killers[ply][0], k1 = killers[ply][1];
     var cm = counterKey >= 0 ? counterMove[counterKey] : 0;
     for (var i = 0; i < moves.length; i++) {
@@ -1733,7 +1791,7 @@ function ChessCore(scope, config) {
     var stand = -INF;
     if (!inChk) {
       rawEval = probeOut.eval !== NO_EVAL ? probeOut.eval : evaluate(pos);
-      stand = betterEval(rawEval, probeOut);
+      stand = betterEval(corrected(pos, rawEval), probeOut);
       if (stand >= beta) { ttStore(pos, 0, stand, TT_LOWER, 0, ply, rawEval); return stand; }
       if (stand > alpha) alpha = stand;
       if (stand < alpha - 1000) return alpha;   // delta pruning
@@ -1824,7 +1882,8 @@ function ChessCore(scope, config) {
     if (!ttM && depth >= 4 && !excluded) depth--;
 
     var rawEval = inChk ? NO_EVAL : probeOut.eval !== NO_EVAL ? probeOut.eval : evaluate(pos);
-    var staticEval = inChk ? -INF : betterEval(rawEval, probeOut);
+    var corrEval = inChk ? -INF : corrected(pos, rawEval);
+    var staticEval = inChk ? -INF : betterEval(corrEval, probeOut);
     evalStack[ply] = inChk ? 0 : rawEval;
     // are we better off than we were two plies ago?
     var improving = !inChk && ply >= 2 && evalStack[ply - 2] !== 0 && rawEval > evalStack[ply - 2];
@@ -1845,9 +1904,9 @@ function ChessCore(scope, config) {
       if (allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(pos)) {
         var savedEp = pos.ep, savedHash = pos.hash, savedHash2 = pos.hash2;
         pos.side ^= BLACK;
+        pos.hash = (pos.hash ^ ZSIDE ^ (savedEp >= 0 ? ZEP[savedEp] : 0)) >>> 0;
+        pos.hash2 = (pos.hash2 ^ ZSIDE2 ^ (savedEp >= 0 ? ZEP2[savedEp] : 0)) >>> 0;
         pos.ep = -1;
-        pos.hash = pos.computeHash();
-        pos.hash2 = pos.computeHash2();
         pos.repList.push(pos.hash);
         var Rn = 3 + (depth / 5 | 0) + Math.min(2, (staticEval - beta) / 220 | 0);
         var nullScore = -search(pos, depth - 1 - Rn, -beta, -beta + 1, ply + 1, false);
@@ -1956,6 +2015,15 @@ function ChessCore(scope, config) {
     if (legal === 0) return excluded ? alpha : inChk ? -MATE + ply : 0;
     if (excluded) return bestScore;
 
+    // Teach the correction history what this search found, when the result
+    // says something about the evaluation: not after a capture or promotion
+    // was best, and not when the bound points the wrong way to tell.
+    if (!inChk && (!bestMove || (!mCap(bestMove) && !mPromo(bestMove) && !mEp(bestMove))) &&
+        Math.abs(bestScore) < MATE - 200 &&
+        !(bestScore >= beta && bestScore <= corrEval) && !(bestScore <= origAlpha && bestScore >= corrEval)) {
+      corrUpdate(pos, bestScore - corrEval, depth);
+    }
+
     ttStore(pos, depth, bestScore,
       bestScore <= origAlpha ? TT_UPPER : (bestScore >= beta ? TT_LOWER : TT_EXACT),
       bestMove, ply, rawEval);
@@ -2011,6 +2079,10 @@ function ChessCore(scope, config) {
 
     var best = rootMoves[0], bestScore = 0, completedDepth = 0;
     var list = rootMoves.map(function (m) { return { move: m, score: -INF }; });
+    // softTime (clock games): stop deepening once this much time has gone,
+    // scaled up while the best move keeps changing or the score is falling
+    // and down once it has settled. moveTime stays the hard limit.
+    var softTime = opts.softTime || 0, stable = 0, prevBest = 0, prevScore = 0;
 
     for (var d = 1; d <= maxDepth; d++) {
       var window = 32;
@@ -2067,7 +2139,15 @@ function ChessCore(scope, config) {
         onInfo({ depth: d, score: bestScore, nodes: nodes, time: Date.now() - t0, pv: extractPV(pos, 10), best: best });
       }
       if (Math.abs(bestScore) > MATE - 200) break;
-      if (Date.now() - t0 > moveTime * 0.5) break;
+      if (softTime) {
+        stable = (d > 1 && best === prevBest) ? stable + 1 : 0;
+        var scale = Math.max(0.5, 1.5 - 0.1 * stable);
+        var drop = d > 1 ? prevScore - bestScore : 0;
+        if (drop > 0) scale *= 1 + Math.min(drop, 100) / 200;
+        prevBest = best; prevScore = bestScore;
+        if (Date.now() - t0 > Math.min(softTime * scale, moveTime * 0.7)) break;
+      }
+      else if (Date.now() - t0 > moveTime * 0.5) break;
       if (opts.softNodes && nodes >= opts.softNodes) break;
     }
 
@@ -2383,7 +2463,7 @@ function infoLine(p, info) {
     ' nps ' + nps + ' time ' + info.time + ' pv ' + pvString(p, info.pv);
 }
 
-function allocateTime(tokens, side) {
+function allocateTime(tokens, side, overhead) {
   var opt = {};
   for (var i = 1; i < tokens.length; i++) {
     var key = tokens[i];
@@ -2401,11 +2481,18 @@ function allocateTime(tokens, side) {
   var inc = (white ? opt.winc : opt.binc) || 0;
   if (!left) return { time: 2000, depth: 64 };
 
-  var togo = opt.movestogo || 30;
-  var alloc = left / togo + inc * 0.75;
-  alloc = Math.min(alloc, left * 0.4);          // never burn the whole clock
-  alloc = Math.max(30, alloc - 30);             // leave a little for overhead
-  return { time: Math.round(alloc), depth: 64 };
+  // A clock: aim to spend about left/22 + most of the increment a move.
+  // `soft` is when to stop deepening (think() scales it by how settled the
+  // best move is); `time` is the hard limit, a few times that and never more
+  // than a fraction of what is left. `overhead` covers the time lost between
+  // the GUI and this process.
+  overhead = overhead === undefined ? 30 : overhead;
+  var togo = opt.movestogo ? Math.min(opt.movestogo, 40) : 22;
+  var usable = Math.max(1, left - overhead);
+  var base = usable / togo + inc * 0.8;
+  var hard = Math.min(base * 4, usable * (togo === 1 ? 0.8 : 0.3));
+  var soft = Math.min(base, hard);
+  return { time: Math.max(10, Math.round(hard)), soft: Math.max(5, Math.round(soft)), depth: 64 };
 }
 
 function buildPosition(fen, moves) {
@@ -2427,7 +2514,7 @@ function runSearchWorker(threads) {
         var p = buildPosition(msg.fen, msg.moves);
         var onInfo = function (info) { port.postMessage({ type: 'line', line: infoLine(p, info) }); };
         var res = msg.skill < 5 ? API.chooseMove(p, msg.skill, onInfo)
-          : API.think(p, { moveTime: msg.time, maxDepth: msg.depth, onInfo: onInfo });
+          : API.think(p, { moveTime: msg.time, softTime: msg.soft, maxDepth: msg.depth, onInfo: onInfo });
         port.postMessage({ type: 'bestmove', move: moveToUci(res.best) });
       }
     } catch (e) {
@@ -2443,7 +2530,7 @@ function runUci(threads) {
   var readline = require('readline');
   var startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var pos = new API.Position(), posFen = startFen, posMoves = [];
-  var skill = 5, model = null;
+  var skill = 5, model = null, moveOverhead = 30;
   var searching = false, infinite = false, stopRequested = false, heldMove = null, closing = false;
   var ponderPlan = null, ponderTimer = null;
   var stopSignal = new Int32Array(new SharedArrayBuffer(4));
@@ -2496,6 +2583,7 @@ function runUci(threads) {
       send('id author built from scratch, no external engine code');
       send('option name Skill type spin default 5 min 1 max 5');
       send('option name EvalFile type string default built-in');
+      send('option name Move Overhead type spin default 30 min 0 max 5000');
       send('uciok');
     }
     else if (cmd === 'isready') send('readyok');
@@ -2504,6 +2592,7 @@ function runUci(threads) {
       var vi = t.indexOf('value');
       var name = t.slice(2, vi < 0 ? t.length : vi).join(' ');
       if (name === 'Skill' && vi > 0) skill = Math.max(1, Math.min(5, parseInt(t[vi + 1], 10) || 5));
+      if (name === 'Move Overhead' && vi > 0) moveOverhead = Math.max(0, Math.min(5000, parseInt(t[vi + 1], 10) || 0));
       if (name === 'EvalFile' && vi > 0) send('info string evaluation ' + useEval(t.slice(vi + 1).join(' ')));
     }
     else if (cmd === 'position') {
@@ -2521,21 +2610,21 @@ function runUci(threads) {
     }
     else if (cmd === 'go') {
       if (searching) return;
-      var plan = allocateTime(t, pos.side);
+      var plan = allocateTime(t, pos.side, moveOverhead);
       searching = true; stopRequested = false; heldMove = null;
       infinite = t.indexOf('infinite') >= 0 || t.indexOf('ponder') >= 0;
       // While pondering, search without a limit; ponderhit starts the normal clock.
       ponderPlan = t.indexOf('ponder') >= 0 ? plan : null;
       if (ponderPlan) plan = { time: 2147483647, depth: plan.depth };
       Atomics.store(stopSignal, 0, 0);
-      worker.postMessage({ type: 'go', fen: posFen, moves: posMoves.slice(), time: plan.time, depth: plan.depth, skill: skill });
+      worker.postMessage({ type: 'go', fen: posFen, moves: posMoves.slice(), time: plan.time, soft: plan.soft || 0, depth: plan.depth, skill: skill });
     }
     else if (cmd === 'stop') stopSearch();
     else if (cmd === 'ponderhit') {
       if (!searching) return;
       infinite = false;
       if (heldMove !== null) finish(heldMove);
-      else if (ponderPlan && ponderPlan.time < 2147483647) ponderTimer = setTimeout(stopSearch, ponderPlan.time);
+      else if (ponderPlan && ponderPlan.time < 2147483647) ponderTimer = setTimeout(stopSearch, ponderPlan.soft ? Math.min(ponderPlan.time, ponderPlan.soft * 2) : ponderPlan.time);
       ponderPlan = null;
     }
     else if (cmd === 'quit') { closing = true; if (searching) stopSearch(); else shutdown(); }

@@ -504,6 +504,7 @@ function ChessCore(scope, config) {
     this.pieces = 0;      // pieces on the board, kings included
     this.hash = 0;
     this.hash2 = 0;
+    this.pawnHash = 0;   // pawns only, for the correction history
     this.history = [];
     this.repList = [];
     // Neural accumulators indexed by ply (history length); see accumulatorFor.
@@ -545,6 +546,7 @@ function ChessCore(scope, config) {
     this.accVer = [];
     this.hash = this.computeHash();
     this.hash2 = this.computeHash2();
+    this.pawnHash = this.computePawnHash();
     this.repList = [this.hash];
   };
 
@@ -583,6 +585,16 @@ function ChessCore(scope, config) {
     if (this.side === BLACK) h ^= ZSIDE;
     h ^= ZCASTLE[this.castling];
     if (this.ep >= 0) h ^= ZEP[this.ep];
+    return h >>> 0;
+  };
+
+  Position.prototype.computePawnHash = function () {
+    var h = 0;
+    for (var sq = 0; sq < 128; sq++) {
+      if (sq & 0x88) continue;
+      var p = this.board[sq];
+      if ((p & 7) === P) h ^= ZP[p][sq];
+    }
     return h >>> 0;
   };
 
@@ -648,9 +660,8 @@ function ChessCore(scope, config) {
         var startRank = us === WHITE ? 1 : 6;
         var promoRank = us === WHITE ? 6 : 1;
         var rank = sq >> 4;
-        var caps = [dir - 1, dir + 1];
         for (i = 0; i < 2; i++) {
-          t = sq + caps[i];
+          t = sq + dir - 1 + 2 * i;
           if (!onBoard(t)) continue;
           tp = bd[t];
           if (tp && (tp & BLACK) === them) {
@@ -740,20 +751,21 @@ function ChessCore(scope, config) {
 
     this.history.push({
       move: m, piece: pc, castling: this.castling, ep: this.ep, half: this.half,
-      hash: this.hash, hash2: this.hash2, kw: this.kings[0], kb: this.kings[1], full: this.full
+      hash: this.hash, hash2: this.hash2, pawn: this.pawnHash, kw: this.kings[0], kb: this.kings[1], full: this.full
     });
 
-    var h = this.hash, h2 = this.hash2;
+    var h = this.hash, h2 = this.hash2, ph = this.pawnHash;
     if (this.ep >= 0) { h ^= ZEP[this.ep]; h2 ^= ZEP2[this.ep]; }
     h ^= ZCASTLE[this.castling]; h2 ^= ZCASTLE2[this.castling];
 
     if (mEp(m)) {
       var capSq = to + (us === WHITE ? -16 : 16);
-      h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq];
+      h ^= ZP[bd[capSq]][capSq]; h2 ^= ZP2[bd[capSq]][capSq]; ph ^= ZP[bd[capSq]][capSq];
       bd[capSq] = EMPTY;
       this.pieces--;
     } else if (mCap(m)) {
       h ^= ZP[bd[to]][to]; h2 ^= ZP2[bd[to]][to];
+      if ((bd[to] & 7) === P) ph ^= ZP[bd[to]][to];
       this.pieces--;
     }
 
@@ -762,6 +774,7 @@ function ChessCore(scope, config) {
     var placed = mPromo(m) ? (mPromo(m) | us) : pc;
     bd[to] = placed;
     h ^= ZP[placed][to]; h2 ^= ZP2[placed][to];
+    if (type === P) { ph ^= ZP[pc][from]; if (placed === pc) ph ^= ZP[pc][to]; }
 
     if (type === K) {
       this.kings[us === WHITE ? 0 : 1] = to;
@@ -799,6 +812,7 @@ function ChessCore(scope, config) {
     h ^= ZSIDE; h2 ^= ZSIDE2;
     this.hash = h >>> 0;
     this.hash2 = h2 >>> 0;
+    this.pawnHash = ph >>> 0;
     this.repList.push(this.hash);
 
     if (this.attacked(this.kings[us === WHITE ? 0 : 1], them)) {
@@ -842,6 +856,7 @@ function ChessCore(scope, config) {
     this.full = rec.full;
     this.hash = rec.hash;
     this.hash2 = rec.hash2;
+    this.pawnHash = rec.pawn;
     this.kings[0] = rec.kw;
     this.kings[1] = rec.kb;
     if (this.repList.length > 1) this.repList.pop();
@@ -1085,6 +1100,18 @@ function ChessCore(scope, config) {
   var ATT_PAWN = 1, ATT_KNIGHT = 2, ATT_ROOK = 4, ATT_QUEEN = 8, ATT_KING = 16, ATT_BISHOP = 32;
   var ATT_MINOR = ATT_KNIGHT | ATT_BISHOP;
   var evalPieces = new Int16Array(32), evalPassed = new Int16Array(16);
+  // every occupied square, in board order (filled by pass 1)
+  var evalOccupied = new Int16Array(32);
+  // squares next to (or on) each king: nearKing[sq] bit 1 = white king, 2 = black king
+  var nearKing = new Int8Array(128);
+  function markKingZone(ksq, bit) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] |= bit; }
+    nearKing[ksq] |= bit;
+  }
+  function clearKingZone(ksq) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] = 0; }
+    nearKing[ksq] = 0;
+  }
   var checkMg = 0, checkEg = 0;
 
   // Safe checks against the king on ksq, added to checkMg/checkEg with sign.
@@ -1129,13 +1156,14 @@ function ChessCore(scope, config) {
     bPawnAtt.fill(0);
     wAttacks.fill(0);
     bAttacks.fill(0);
-    var nPieces = 0, nPassed = 0;
+    var nPieces = 0, nPassed = 0, nOcc = 0;
 
     /* pass 1: pawn skeleton, material counts */
     for (sq = 0; sq < 128; sq++) {
       if (sq & 0x88) continue;
       pc = bd[sq];
       if (!pc) continue;
+      evalOccupied[nOcc++] = sq;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       if (type === P) {
@@ -1159,19 +1187,19 @@ function ChessCore(scope, config) {
 
     var wKing = pos.kings[0], bKing = pos.kings[1];
     var wAttackUnits = 0, bAttackUnits = 0;
+    markKingZone(wKing, 1); markKingZone(bKing, 2);
 
     /* pass 2: per-piece evaluation */
-    for (sq = 0; sq < 128; sq++) {
-      if (sq & 0x88) continue;
+    for (var oi = 0; oi < nOcc; oi++) {
+      sq = evalOccupied[oi];
       pc = bd[sq];
-      if (!pc) continue;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       var black = (pc & BLACK) !== 0;
       var idx = black ? ((7 - r) * 8 + f) : (r * 8 + f);
       var vmg = MAT_MG[type] + PST_MG[type][idx];
       var veg = MAT_EG[type] + PST_EG[type][idx];
-      var oppKing = black ? wKing : bKing;
+      var oppKing = black ? wKing : bKing, oppZone = black ? 1 : 2;
       var oppPawnAtt = black ? wPawnAtt : bPawnAtt;
       var ownPawnAtt = black ? bPawnAtt : wPawnAtt;
       var ownAttacks = black ? bAttacks : wAttacks;
@@ -1216,7 +1244,7 @@ function ChessCore(scope, config) {
             if (tp && ((tp & BLACK) !== 0) === black) continue;
             if (oppPawnAtt[t]) continue;
             mob++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[N];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[N];
           }
           if (mob > 8) mob = 8;
           vmg += MOB_N_MG[mob]; veg += MOB_N_EG[mob];
@@ -1228,7 +1256,7 @@ function ChessCore(scope, config) {
               tp = bd[t];
               if (tp && ((tp & BLACK) !== 0) === black) break;
               if (!oppPawnAtt[t]) mob++;
-              if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[B];
+              if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[B];
               if (tp) break;
               t += d;
             }
@@ -1262,7 +1290,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobR++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[R];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[R];
             if (tp) break;
             t += d;
           }
@@ -1284,7 +1312,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobQ++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[Q];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[Q];
             if (tp) break;
             t += d;
           }
@@ -1315,6 +1343,8 @@ function ChessCore(scope, config) {
       if (black) { mg -= vmg; eg -= veg; bAttackUnits += attUnits; }
       else { mg += vmg; eg += veg; wAttackUnits += attUnits; }
     }
+
+    clearKingZone(wKing); clearKingZone(bKing);
 
     /* pass 3: threats, now that every attack is known */
     for (i = 0; i < nPieces; i++) {
@@ -1695,10 +1725,22 @@ function ChessCore(scope, config) {
     return score > 20000 ? 20000 : score < -20000 ? -20000 : score;
   }
 
+  // Classical evaluations by position: it depends on nothing the two hashes
+  // do not cover, and the weights never change, so entries never go stale.
+  var EC_SIZE = 1 << 16;
+  var ecHash = new Int32Array(EC_SIZE), ecHash2 = new Int32Array(EC_SIZE), ecValue = new Int32Array(EC_SIZE);
+  function classicalCached(pos) {
+    var i = pos.hash & (EC_SIZE - 1), h2 = pos.hash2 | 1;
+    if (ecHash2[i] === h2 && ecHash[i] === (pos.hash | 0)) return ecValue[i];
+    var v = evaluateClassical(pos);
+    ecHash[i] = pos.hash | 0; ecHash2[i] = h2; ecValue[i] = v;
+    return v;
+  }
+
   function evaluate(pos) {
     var model = activeNetwork;
     if (model && model.nnue) return evaluateNnue(pos, model);
-    var baseline = evaluateClassical(pos);
+    var baseline = classicalCached(pos);
     if (!model) return baseline;
     var index = accumulatorFor(pos, model), w = pos.accW[index], b = pos.accB[index];
     var raw = 0, out = model.outputWeights;
@@ -1998,6 +2040,18 @@ function ChessCore(scope, config) {
   function histUpdate(table, i, bonus) { table[i] += bonus - table[i] * Math.abs(bonus) / HIST_MAX; }
   var counterMove = new Int32Array(16 * 128);
   var evalStack = new Int32Array(MAX_PLY + 8);
+  // Correction history: how far searches have found the static evaluation to
+  // be off in positions with this pawn structure and side to move, as a
+  // running average in 1/256 pawn units, added to later static evaluations.
+  var CORR_SIZE = 16384, CORR_GRAIN = 256, CORR_LIMIT = 64 * CORR_GRAIN;
+  var corrHist = new Int32Array(2 * CORR_SIZE);
+  function corrIndex(pos) { return (pos.side ? CORR_SIZE : 0) + (pos.pawnHash & (CORR_SIZE - 1)); }
+  function corrected(pos, ev) { return ev + (corrHist[corrIndex(pos)] / CORR_GRAIN | 0); }
+  function corrUpdate(pos, diff, depth) {
+    var i = corrIndex(pos), w = Math.min(16, depth + 1);
+    var v = (corrHist[i] * (256 - w) + diff * CORR_GRAIN * w) / 256 | 0;
+    corrHist[i] = v > CORR_LIMIT ? CORR_LIMIT : v < -CORR_LIMIT ? -CORR_LIMIT : v;
+  }
 
   var nodes = 0, stopFlag = false, deadline = 0, searchAborted = false, depthDone = 0, hardNodes = 0;
   // Optional shared Int32Array: a non-zero first element stops the search from another thread.
@@ -2017,7 +2071,7 @@ function ChessCore(scope, config) {
 
   function clearTT() {
     ttKey.fill(0); ttMove.fill(0); ttScore.fill(0); ttDepth.fill(0); ttFlag.fill(0); ttEval.fill(NO_EVAL);
-    historyTbl.fill(0); counterMove.fill(0); contHist.fill(0);
+    historyTbl.fill(0); counterMove.fill(0); contHist.fill(0); corrHist.fill(0);
     for (var i = 0; i < killers.length; i++) { killers[i][0] = 0; killers[i][1] = 0; }
   }
 
@@ -2092,8 +2146,12 @@ function ChessCore(scope, config) {
     ttFlag[slot] = flag;
   }
 
+  // One score buffer per ply: a node's scores are only used by its own move
+  // loop, and every search below it runs at a higher ply.
+  var scoreBuf = [];
+  for (var sbi = 0; sbi <= MAX_PLY + 1; sbi++) scoreBuf.push(new Int32Array(256));
   function scoreMoves(pos, moves, ttM, ply, counterKey, contKey) {
-    var scores = new Int32Array(moves.length);
+    var scores = moves.length <= 256 ? scoreBuf[ply] : new Int32Array(moves.length);
     var k0 = killers[ply][0], k1 = killers[ply][1];
     var cm = counterKey >= 0 ? counterMove[counterKey] : 0;
     for (var i = 0; i < moves.length; i++) {
@@ -2153,7 +2211,7 @@ function ChessCore(scope, config) {
     var stand = -INF;
     if (!inChk) {
       rawEval = probeOut.eval !== NO_EVAL ? probeOut.eval : evaluate(pos);
-      stand = betterEval(rawEval, probeOut);
+      stand = betterEval(corrected(pos, rawEval), probeOut);
       if (stand >= beta) { ttStore(pos, 0, stand, TT_LOWER, 0, ply, rawEval); return stand; }
       if (stand > alpha) alpha = stand;
       if (stand < alpha - 1000) return alpha;   // delta pruning
@@ -2244,7 +2302,8 @@ function ChessCore(scope, config) {
     if (!ttM && depth >= 4 && !excluded) depth--;
 
     var rawEval = inChk ? NO_EVAL : probeOut.eval !== NO_EVAL ? probeOut.eval : evaluate(pos);
-    var staticEval = inChk ? -INF : betterEval(rawEval, probeOut);
+    var corrEval = inChk ? -INF : corrected(pos, rawEval);
+    var staticEval = inChk ? -INF : betterEval(corrEval, probeOut);
     evalStack[ply] = inChk ? 0 : rawEval;
     // are we better off than we were two plies ago?
     var improving = !inChk && ply >= 2 && evalStack[ply - 2] !== 0 && rawEval > evalStack[ply - 2];
@@ -2265,9 +2324,9 @@ function ChessCore(scope, config) {
       if (allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(pos)) {
         var savedEp = pos.ep, savedHash = pos.hash, savedHash2 = pos.hash2;
         pos.side ^= BLACK;
+        pos.hash = (pos.hash ^ ZSIDE ^ (savedEp >= 0 ? ZEP[savedEp] : 0)) >>> 0;
+        pos.hash2 = (pos.hash2 ^ ZSIDE2 ^ (savedEp >= 0 ? ZEP2[savedEp] : 0)) >>> 0;
         pos.ep = -1;
-        pos.hash = pos.computeHash();
-        pos.hash2 = pos.computeHash2();
         pos.repList.push(pos.hash);
         var Rn = 3 + (depth / 5 | 0) + Math.min(2, (staticEval - beta) / 220 | 0);
         var nullScore = -search(pos, depth - 1 - Rn, -beta, -beta + 1, ply + 1, false);
@@ -2376,6 +2435,15 @@ function ChessCore(scope, config) {
     if (legal === 0) return excluded ? alpha : inChk ? -MATE + ply : 0;
     if (excluded) return bestScore;
 
+    // Teach the correction history what this search found, when the result
+    // says something about the evaluation: not after a capture or promotion
+    // was best, and not when the bound points the wrong way to tell.
+    if (!inChk && (!bestMove || (!mCap(bestMove) && !mPromo(bestMove) && !mEp(bestMove))) &&
+        Math.abs(bestScore) < MATE - 200 &&
+        !(bestScore >= beta && bestScore <= corrEval) && !(bestScore <= origAlpha && bestScore >= corrEval)) {
+      corrUpdate(pos, bestScore - corrEval, depth);
+    }
+
     ttStore(pos, depth, bestScore,
       bestScore <= origAlpha ? TT_UPPER : (bestScore >= beta ? TT_LOWER : TT_EXACT),
       bestMove, ply, rawEval);
@@ -2431,6 +2499,10 @@ function ChessCore(scope, config) {
 
     var best = rootMoves[0], bestScore = 0, completedDepth = 0;
     var list = rootMoves.map(function (m) { return { move: m, score: -INF }; });
+    // softTime (clock games): stop deepening once this much time has gone,
+    // scaled up while the best move keeps changing or the score is falling
+    // and down once it has settled. moveTime stays the hard limit.
+    var softTime = opts.softTime || 0, stable = 0, prevBest = 0, prevScore = 0;
 
     for (var d = 1; d <= maxDepth; d++) {
       var window = 32;
@@ -2487,7 +2559,15 @@ function ChessCore(scope, config) {
         onInfo({ depth: d, score: bestScore, nodes: nodes, time: Date.now() - t0, pv: extractPV(pos, 10), best: best });
       }
       if (Math.abs(bestScore) > MATE - 200) break;
-      if (Date.now() - t0 > moveTime * 0.5) break;
+      if (softTime) {
+        stable = (d > 1 && best === prevBest) ? stable + 1 : 0;
+        var scale = Math.max(0.5, 1.5 - 0.1 * stable);
+        var drop = d > 1 ? prevScore - bestScore : 0;
+        if (drop > 0) scale *= 1 + Math.min(drop, 100) / 200;
+        prevBest = best; prevScore = bestScore;
+        if (Date.now() - t0 > Math.min(softTime * scale, moveTime * 0.7)) break;
+      }
+      else if (Date.now() - t0 > moveTime * 0.5) break;
       if (opts.softNodes && nodes >= opts.softNodes) break;
     }
 
@@ -2856,6 +2936,11 @@ function LearningCore(E, makeEngine) {
     var v = params.map(function (p) { return new Float32Array(p.length); });
     var acc = new Float32Array(2 * H), dacc = new Float32Array(2 * H);
     var steps = 0, b1t = 1, b2t = 1;
+    // The loss compares sigmoid(gain * output) with the target. For a residual
+    // network, fitScale() sets gain so the classical evaluation alone fits the
+    // targets as well as it can; otherwise the network would spend its effort
+    // stretching the classical scores rather than correcting them.
+    var gain = 1, scaled = false;
     var metadata = net.metadata || {};
 
     function forward(s) {
@@ -2873,7 +2958,7 @@ function LearningCore(E, makeEngine) {
     }
     function loss(prepared) {
       var total = 0;
-      for (var n = 0; n < prepared.length; n++) { var e = sigmoid(forward(prepared[n])) - prepared[n].target; total += e * e; }
+      for (var n = 0; n < prepared.length; n++) { var e = sigmoid(gain * forward(prepared[n])) - prepared[n].target; total += e * e; }
       return prepared.length ? total / prepared.length : null;
     }
     function step(lr) {
@@ -2891,9 +2976,11 @@ function LearningCore(E, makeEngine) {
         }
       }
     }
-    // Train on prepared samples. onBatch(done, total) reports progress.
+    // Train on prepared samples. onBatch(done, total) reports progress. The
+    // first call fits the loss scale of a residual network to its samples.
     function train(prepared, opts, onBatch) {
       opts = opts || {};
+      if (net.residual && !scaled && prepared.length) fitScale(prepared);
       var epochs = pick(opts.epochs, 1), lr = pick(opts.learningRate, 0.0002), batch = pick(opts.batchSize, 512);
       var rng = createRNG(pick(opts.seed, steps + 1)), order = [], i, n;
       for (i = 0; i < prepared.length; i++) order.push(i);
@@ -2903,9 +2990,9 @@ function LearningCore(E, makeEngine) {
         for (var start = 0; start < order.length; start += batch) {
           var end = Math.min(order.length, start + batch), count = end - start;
           for (n = start; n < end; n++) {
-            var s = prepared[order[n]], out = forward(s), pr = sigmoid(out), err = pr - s.target;
+            var s = prepared[order[n]], out = forward(s), pr = sigmoid(gain * out), err = pr - s.target;
             if (epoch === epochs - 1) { total += err * err; totalCount++; }
-            var g = 2 * err * pr * (1 - pr) / count, base = s.bucket * 2 * H, x;
+            var g = 2 * err * pr * (1 - pr) * gain / count, base = s.bucket * 2 * H, x;
             gOB[s.bucket] += g;
             for (i = 0; i < 2 * H; i++) {
               x = acc[i];
@@ -2926,10 +3013,28 @@ function LearningCore(E, makeEngine) {
       }
       return { loss: totalCount ? total / totalCount : null, samples: prepared.length, steps: steps };
     }
+    // Fit gain to these samples by golden-section search. Returns the
+    // equivalent sigmoid scale in centipawns (400 / gain).
+    function fitScale(prepared) {
+      var lo = 0.6, hi = 2, r = (Math.sqrt(5) - 1) / 2;
+      function at(x) { gain = x; return loss(prepared); }
+      var a = hi - r * (hi - lo), b = lo + r * (hi - lo), fa = at(a), fb = at(b);
+      for (var i = 0; i < 30; i++) {
+        if (fa < fb) { hi = b; b = a; fb = fa; a = hi - r * (hi - lo); fa = at(a); }
+        else { lo = a; a = b; fa = fb; b = lo + r * (hi - lo); fb = at(b); }
+      }
+      gain = (lo + hi) / 2;
+      scaled = true;
+      return SCALE / gain;
+    }
     return {
       hidden: H, buckets: NB, residual: net.residual,
       prepare: function (samples, lambda) { return prepare(samples, NB, pick(lambda, 0.75), net.residual); },
       train: train, loss: loss,
+      fitScale: fitScale,
+      scale: function () { return SCALE / gain; },
+      setScale: function (k) { gain = SCALE / k; scaled = true; },
+      scaled: function () { return scaled; },
       model: function (extra) {
         var meta = {};
         Object.keys(metadata).forEach(function (k) { meta[k] = metadata[k]; });
@@ -2960,6 +3065,19 @@ function LearningCore(E, makeEngine) {
     var s = Math.max(0.001, Math.min(0.999, score));
     return -400 * Math.log(1 / s - 1) / Math.LN10;
   }
+  function scoreFromElo(elo) { return 1 / (1 + Math.pow(10, -elo / 400)); }
+  // Log-likelihood ratio of "elo1" against "elo0" for paired results (the
+  // normal approximation used by engine testers): above log((1-beta)/alpha)
+  // the new side is stronger, below log(beta/(1-alpha)) it is not.
+  function llr(pairScores, elo0, elo1) {
+    var n = pairScores.length, mean = 0, variance = 0;
+    if (n < 2) return 0;
+    pairScores.forEach(function (x) { mean += x / n; });
+    pairScores.forEach(function (x) { variance += (x - mean) * (x - mean) / n; });
+    variance = Math.max(variance, 0.004);
+    var s0 = scoreFromElo(elo0), s1 = scoreFromElo(elo1);
+    return n * (s1 - s0) * (2 * mean - s0 - s1) / (2 * variance);
+  }
   function summarize(pairScores, wins, draws, losses) {
     var n = pairScores.length, mean = 0, variance = 0;
     pairScores.forEach(function (x) { mean += x / n; });
@@ -2971,19 +3089,49 @@ function LearningCore(E, makeEngine) {
       elo: n ? Math.round(eloFromScore(mean)) : null, margin: n ? Math.round(Math.min(eloMargin, 999)) : null };
   }
 
+  // Nodes an engine searches per millisecond with its network, from a few
+  // fixed positions.
+  var SPEED_FENS = ['r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2N2/PP2BPPP/R2QKB1R w KQ - 0 9',
+    'r2q1rk1/1b2bppp/p2ppn2/1p6/3NP3/1BN1B3/PPP2PPP/R2Q1RK1 w - - 0 11', '2r2rk1/pp1q1ppp/2n1pn2/3p4/3P4/2PBPN2/P2Q1PPP/R4RK1 w - - 0 15'];
+  function speedOf(engine, nodes) {
+    var started = Date.now(), searched = 0;
+    for (var i = 0; i < SPEED_FENS.length; i++) {
+      engine.clearTT();
+      searched += engine.think(new engine.Position(SPEED_FENS[i]), { softNodes: nodes, hardNodes: nodes, moveTime: 600000 }).nodes;
+    }
+    return searched / Math.max(1, Date.now() - started);
+  }
+
   // Candidate against champion: each opening is played twice with colours
-  // swapped. Both search the same number of nodes per move.
+  // swapped. Each side searches a fixed number of nodes per move; with
+  // equalTime (the default) the slower side's nodes are cut in proportion to
+  // its speed, so both think for about the same time, as in real play.
+  // With sprt: { elo0, elo1, alpha, beta, minPairs } the match stops as soon
+  // as the results show the candidate is stronger by about elo1 or more
+  // (verdict 'stronger') or not stronger than elo0 (verdict 'not stronger');
+  // otherwise it ends after `pairs` pairs with verdict 'undecided'.
   function playMatch(candidate, champion, opts, onGame) {
     if (typeof makeEngine !== 'function') throw new Error('Matches need makeEngine');
     opts = opts || {};
     var pairs = pick(opts.pairs, 12), rng = createRNG(pick(opts.seed, 1));
-    var limits = { softNodes: pick(opts.softNodes, 2000), hardNodes: pick(opts.hardNodes, 8000), moveTime: 600000 };
-    var maxPlies = pick(opts.maxPlies, 300);
+    var softNodes = pick(opts.softNodes, 2000), hardNodes = pick(opts.hardNodes, 8000);
+    var maxPlies = pick(opts.maxPlies, 300), test = opts.sprt || null;
     var cand = makeEngine(), champ = makeEngine();
     cand.loadNetwork(candidate); champ.loadNetwork(champion);
-    var pairScores = [], wins = 0, draws = 0, losses = 0;
+    var ratio = 1;   // candidate speed / champion speed
+    if (opts.equalTime !== false) {
+      var c1 = speedOf(cand, 6000), h1 = speedOf(champ, 6000), c2 = speedOf(cand, 6000), h2 = speedOf(champ, 6000);
+      ratio = (c1 + c2) / Math.max(1e-9, h1 + h2);
+      if (Math.abs(ratio - 1) < 0.05) ratio = 1;   // within the noise of measuring
+    }
+    function limitsFor(share) {
+      return { softNodes: Math.max(50, Math.round(softNodes * share)), hardNodes: Math.max(200, Math.round(hardNodes * share)), moveTime: 600000 };
+    }
+    var candLimits = limitsFor(Math.min(1, ratio)), champLimits = limitsFor(Math.min(1, 1 / ratio));
+    var bounds = test ? { lower: Math.log(pick(test.beta, 0.1) / (1 - pick(test.alpha, 0.05))), upper: Math.log((1 - pick(test.beta, 0.1)) / pick(test.alpha, 0.05)) } : null;
+    var pairScores = [], wins = 0, draws = 0, losses = 0, verdict = test ? 'undecided' : null, ratioNow = 0;
     for (var p = 0; p < pairs; p++) {
-      var fen = randomOpening(champ, rng, pick(opts.randomPlies, 8), limits), pairScore = 0;
+      var fen = randomOpening(champ, rng, pick(opts.randomPlies, 8), champLimits), pairScore = 0;
       for (var c = 0; c < 2; c++) {
         var candidateWhite = c === 0, pos = new E.Position(fen), moves = [], ply = 0, result = 0.5, winSide = 0, winStreak = 0, drawStreak = 0;
         cand.clearTT(); champ.clearTT();
@@ -2991,12 +3139,12 @@ function LearningCore(E, makeEngine) {
           var status = E.gameStatus(pos);
           if (status.over) { result = status.result === '1-0' ? 1 : status.result === '0-1' ? 0 : 0.5; break; }
           if (ply >= maxPlies) break;
-          var engine = (pos.side === E.WHITE) === candidateWhite ? cand : champ;
+          var candidateToMove = (pos.side === E.WHITE) === candidateWhite, engine = candidateToMove ? cand : champ;
           // Each engine replays the game so it sees repetitions. Moves are
           // plain numbers, the same in every engine instance.
           var mine = new engine.Position(fen);
           for (var k = 0; k < moves.length; k++) mine.makeMove(moves[k]);
-          var res = engine.think(mine, limits);
+          var res = engine.think(mine, candidateToMove ? candLimits : champLimits);
           if (!res.best) break;
           var white = pos.side === E.WHITE ? res.score : -res.score;
           var side = white >= 1000 ? 1 : white <= -1000 ? -1 : 0;
@@ -3015,14 +3163,61 @@ function LearningCore(E, makeEngine) {
         if (onGame) onGame({ wins: wins, draws: draws, losses: losses, games: p * 2 + c + 1, total: pairs * 2 });
       }
       pairScores.push(pairScore);
+      if (test && pairScores.length >= pick(test.minPairs, 6)) {
+        ratioNow = llr(pairScores, pick(test.elo0, 0), pick(test.elo1, 20));
+        if (ratioNow >= bounds.upper) { verdict = 'stronger'; break; }
+        if (ratioNow <= bounds.lower) { verdict = 'not stronger'; break; }
+      }
     }
-    return summarize(pairScores, wins, draws, losses);
+    var out = summarize(pairScores, wins, draws, losses);
+    out.speedRatio = Math.round(ratio * 100) / 100;
+    if (test) { out.verdict = verdict; out.llr = Math.round(ratioNow * 100) / 100; out.bounds = [Math.round(bounds.lower * 100) / 100, Math.round(bounds.upper * 100) / 100]; }
+    return out;
+  }
+
+  /* ---------------- the end of a session ---------------- */
+
+  // How a session decides whether to keep what it learned. job:
+  //   trainer   the Trainer that learned during the session
+  //   start     the network the session started from
+  //   champion  the network Arbiter plays with now (null: classical)
+  //   fresh     this session's positions used for training
+  //   heldOut   positions from games kept out of training
+  //   replay    positions saved from earlier sessions
+  //   match     options for playMatch (pairs, nodes, seed, sprt)
+  // Two more passes over the fresh and saved positions follow, and the
+  // version that best predicts the held-out games is the candidate. If it
+  // predicts them no better than the starting network, it is not kept and no
+  // match is played. Otherwise it plays a test match at equal time, and is
+  // kept only if the match shows it is stronger.
+  function finishSession(job, onProgress) {
+    var t = job.trainer, mix = t.prepare(job.fresh.concat(job.replay || [])), val = t.prepare(job.heldOut);
+    if (t.residual && !t.scaled()) t.fitScale(mix);
+    var reference = Trainer(job.start);
+    reference.setScale(t.scale());
+    var startLoss = reference.loss(val), best = t.model(), bestLoss = t.loss(val);
+    for (var e = 0; e < 2; e++) {
+      if (onProgress) onProgress({ phase: 'learning' });
+      t.train(mix, { epochs: 1, learningRate: 0.0002, batchSize: 512, seed: pick(job.seed, 1) + e + 1 });
+      var l = t.loss(val);
+      if (l < bestLoss) { bestLoss = l; best = t.model(); }
+    }
+    var out = { candidate: best, startLoss: startLoss, loss: bestLoss, kept: false, reason: null, match: null };
+    if (!val.length) { out.reason = 'no held-out games'; return out; }
+    if (!(bestLoss < startLoss)) { out.reason = 'no better on held-out games'; return out; }
+    if (onProgress) onProgress({ phase: 'testing', games: 0, total: 2 * pick(job.match && job.match.pairs, 12) });
+    out.match = playMatch(best, job.champion, job.match, function (p) {
+      if (onProgress) onProgress({ phase: 'testing', games: p.games, total: p.total, wins: p.wins, draws: p.draws, losses: p.losses });
+    });
+    out.kept = out.match.verdict === 'stronger';
+    out.reason = out.kept ? 'stronger in games' : out.match.verdict === 'not stronger' ? 'not stronger in games' : 'not clearly stronger in games';
+    return out;
   }
 
   return {
     version: VERSION, scale: SCALE, createRNG: createRNG, randomOpening: randomOpening,
     selfPlayGame: selfPlayGame, features: features, prepare: prepare, Trainer: Trainer, freshNetwork: freshNetwork,
-    playMatch: playMatch, eloFromScore: eloFromScore, summarize: summarize
+    playMatch: playMatch, finishSession: finishSession, eloFromScore: eloFromScore, scoreFromElo: scoreFromElo, llr: llr, summarize: summarize
   };
 }
 
@@ -6070,20 +6265,22 @@ self.ArbiterConfig = {
  * ChessCore and LearningCore (training.js), so the board stays usable.
  *
  * A session plays Arbiter against itself with the current network and learns
- * from every game. When the session finishes, or Stop is pressed, the new
- * network plays a test match against the current one. If it scores at least
- * half the points it becomes the network Arbiter plays and analyses with, and
- * its estimated rating moves by the match result. Everything is saved in this
+ * from every game except every tenth, which is held back. When the session
+ * finishes, or Stop is pressed, the new network must predict the held-back
+ * games better than the current evaluation and then show it is stronger in a
+ * test match at equal thinking time (LearningCore.finishSession). Only then
+ * does it become the network Arbiter plays and analyses with, and its
+ * estimated rating moves by the match result. Everything is saved in this
  * browser. */
 (function () {
   'use strict';
-  var STORAGE = 'arbiter.lab.v2', OLD_STORAGE = 'arbiter.learning.v1';
-  var SESSION_POSITIONS = 20000, REPLAY_LIMIT = 10000, MIN_POSITIONS = 600;
+  var STORAGE = 'arbiter.lab.v2', OLD_STORAGE = 'arbiter.learning.v1', VERSION = 3;
+  var SESSION_POSITIONS = 20000, REPLAY_LIMIT = 20000, MIN_POSITIONS = 600;
   var builtIn = self.ArbiterNet || null;
   var builtInRating = builtIn && builtIn.metadata && typeof builtIn.metadata.rating === 'number' ? builtIn.metadata.rating : 2500;
   var state = fresh(), worker = null, finishing = false, lastProgress = null;
 
-  function fresh() { return { version: 2, model: null, rating: builtInRating, generation: 0, positions: 0, sessions: [], replay: [] }; }
+  function fresh() { return { version: VERSION, model: null, rating: builtInRating, generation: 0, positions: 0, sessions: [], replay: [] }; }
   // The network Arbiter plays with: one kept from training here, else the
   // built-in one (null means the classical evaluation).
   function currentModel() { return state.model || builtIn; }
@@ -6112,18 +6309,22 @@ self.ArbiterConfig = {
     '<div class="actions"><button class="btn small" id="learnExport">Export network</button>' +
     '<button class="btn small" id="learnImport">Import</button><button class="btn small ghost" id="learnReset">Reset to built-in</button></div>' +
     '<input id="learnFile" type="file" accept=".json,application/json" hidden>' +
-    '<p class="mode-note">Arbiter plays itself with its current network and learns from every game. A session ends after ' +
-    SESSION_POSITIONS.toLocaleString() + ' positions, or when you press Stop. The new network then plays a 40-game match against the current one, and is kept only if it scores more than half the points. ' +
-    'The rating change comes from that match, allowing for luck, so it is an estimate. Training uses CPU and battery, and is saved in this browser only.</p>';
+    '<p class="mode-note">Arbiter plays itself with its current network and learns from its games. A session ends after ' +
+    SESSION_POSITIONS.toLocaleString() + ' positions, or when you press Stop. Every tenth game is held back: the new network must predict those games better than the current evaluation, ' +
+    'then show it is stronger in a test match where both sides get the same thinking time. The match stops as soon as the result is clear. Only then is the network kept and the rating raised, allowing for luck. ' +
+    'Arbiter\u2019s own evaluation is already fitted to about 430,000 positions, and a network slows the search down, so most sessions will not find a stronger network. ' +
+    'Their positions are saved and used again in later sessions. Training uses CPU and battery, and is saved in this browser only.</p>';
   ((self.ArbiterUI && self.ArbiterUI.labMount) || document.getElementById('labMount') || document.body).appendChild(panel);
   function el(id) { return panel.querySelector('#' + id); }
 
   function save() {
-    try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; }
-    catch (e) {
-      // Out of room: drop the stored positions first, then try again.
-      state.replay = [];
-      try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; } catch (e2) { return false; }
+    // Out of room: keep fewer of the stored positions (the newest), then none.
+    for (;;) {
+      try { localStorage.setItem(STORAGE, JSON.stringify(state)); return true; }
+      catch (e) {
+        if (!state.replay.length) return false;
+        state.replay = state.replay.length > 1000 ? state.replay.slice(-Math.floor(state.replay.length / 2)) : [];
+      }
     }
   }
   function apply() {
@@ -6136,10 +6337,21 @@ self.ArbiterConfig = {
     if (!model || model.format !== 'arbiter-nnue') throw new Error('Not an Arbiter network');
     return model;
   }
+  var notice = null;
   try {
     localStorage.removeItem(OLD_STORAGE);   // the old residual lab: superseded by the built-in network
     var saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
     if (saved && saved.version === 2) {
+      // Version 2 kept a network after a 40-game match at equal nodes that it
+      // only had to win by a point. Tested at equal time, such networks play
+      // weaker than the classical evaluation (the network slows the search),
+      // so the network and its rating are dropped. The positions are kept.
+      state = Object.assign(fresh(), { positions: saved.positions || 0, replay: saved.replay || [],
+        sessions: (saved.sessions || []).map(function (x) { return x.kept ? Object.assign({}, x, { kept: false, dropped: true }) : x; }) });
+      if (saved.model) notice = 'Earlier versions of the Lab kept networks after a short test match that ignored thinking time. Tested at equal time, ' +
+        'they play weaker than Arbiter\u2019s own evaluation, so Arbiter has gone back to it. Your saved positions are kept for training.';
+      save();
+    } else if (saved && saved.version === VERSION) {
       state = Object.assign(fresh(), saved);
       if (state.model) validModel(state.model);
     }
@@ -6164,10 +6376,11 @@ self.ArbiterConfig = {
       var row = document.createElement('div');
       row.className = 'lab-session' + (s.kept ? ' kept' : '');
       var date = new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      var match = s.match ? s.match.wins + '–' + s.match.draws + '–' + s.match.losses + ' · ' + signed(s.match.elo) + ' Elo (±' + s.match.margin + ')' : '';
+      var match = s.match ? s.match.wins + '–' + s.match.draws + '–' + s.match.losses + ' · ' + signed(s.match.elo) + ' Elo (±' + s.match.margin + ')'
+        : s.reason ? s.reason : '';
       row.innerHTML = '<span class="d"></span><span class="t"></span><span class="m"></span>';
       row.querySelector('.d').textContent = date;
-      row.querySelector('.t').textContent = (s.kept ? 'Kept · ' : 'Not kept · ') + fmt(s.positions) + ' positions';
+      row.querySelector('.t').textContent = (s.kept ? 'Kept · ' : s.dropped ? 'Kept, later dropped · ' : 'Not kept · ') + fmt(s.positions) + ' positions';
       row.querySelector('.m').textContent = match;
       list.appendChild(row);
     });
@@ -6188,11 +6401,16 @@ self.ArbiterConfig = {
     return 'Ready. Press Start training to improve ' + (currentModel() ? 'the network.' : 'on the classical evaluation.');
   }
   renderModel();
-  status(idleText());
+  status(notice || idleText());
 
   /* ---------------- worker ---------------- */
   function workerMain() {
-    var A = self.ChessAPI, MATCH_PAIRS = 20;
+    var A = self.ChessAPI;
+    // Test match: at most 40 pairs at equal thinking time, stopping once the
+    // results show the new network is about 40 Elo stronger, or not stronger.
+    // A network no stronger than the current one is kept about 3% of the time,
+    // one 100 Elo stronger about 85%.
+    var MATCH = { pairs: 40, softNodes: 2000, hardNodes: 8000, sprt: { elo0: 0, elo1: 40, alpha: 0.05, beta: 0.1, minPairs: 8 } };
     function make() { var scope = {}; ChessCore(scope, { ttBits: 16 }); return scope.ChessAPI; }
     var L = LearningCore(A, make);
     var job = null, stopRequested = false;
@@ -6208,44 +6426,41 @@ self.ArbiterConfig = {
     }
     function start(d) {
       A.loadNetwork(d.model);
-      job = { champion: d.champion === undefined ? d.model : d.champion, target: d.target, positions: [], games: 0, learned: 0, loss: null,
-        trainer: L.Trainer(d.model), rng: L.createRNG(d.seed), started: Date.now(), replay: (d.replay || []).map(parse) };
+      job = { start: d.model, champion: d.champion === undefined ? d.model : d.champion, target: d.target, positions: [], heldOut: [], games: 0, learned: 0, loss: null,
+        trainer: L.Trainer(d.model), rng: L.createRNG(d.seed), seed: d.seed, started: Date.now(), replay: (d.replay || []).map(parse) };
       setTimeout(loop, 0);
     }
+    function total() { return job.positions.length + job.heldOut.length; }
     function loop() {
-      if (stopRequested || job.positions.length >= job.target) { finish(); return; }
+      if (stopRequested || total() >= job.target) { finish(); return; }
       var game = L.selfPlayGame(A, job.rng, { softNodes: 3000, hardNodes: 12000 });
       job.games++;
-      Array.prototype.push.apply(job.positions, game.positions);
+      // Games 3, 13, 23, ... are held back to check what was learned.
+      Array.prototype.push.apply(job.games % 10 === 3 ? job.heldOut : job.positions, game.positions);
       // Learn from each new batch of positions as the session goes.
       if (job.positions.length - job.learned >= 4000) {
         var chunk = job.positions.slice(job.learned);
         job.learned = job.positions.length;
-        post({ type: 'progress', phase: 'learning', games: job.games, positions: job.positions.length, target: job.target });
+        post({ type: 'progress', phase: 'learning', games: job.games, positions: total(), target: job.target });
         var r = job.trainer.train(job.trainer.prepare(chunk), { epochs: 1, learningRate: 0.0002, batchSize: 512, seed: job.games });
         job.loss = r.loss;
         // Keep the playing network in step, so later games use what was learned.
         A.loadNetwork(job.trainer.model());
       }
       var seconds = (Date.now() - job.started) / 1000;
-      post({ type: 'progress', phase: 'selfplay', games: job.games, positions: job.positions.length, target: job.target,
-        rate: job.positions.length / Math.max(1, seconds), loss: job.loss });
+      post({ type: 'progress', phase: 'selfplay', games: job.games, positions: total(), target: job.target,
+        rate: total() / Math.max(1, seconds), loss: job.loss });
       setTimeout(loop, 0);
     }
     function finish() {
-      var fresh = job.positions;
-      if (fresh.length < 600) { post({ type: 'done', kept: false, positions: fresh.length, tooFew: true }); return; }
-      // Two more passes over this session's positions and the saved ones
-      // from earlier sessions.
-      var mix = fresh.concat(job.replay);
-      post({ type: 'progress', phase: 'learning', games: job.games, positions: fresh.length, target: job.target });
-      job.trainer.train(job.trainer.prepare(mix), { epochs: 2, learningRate: 0.0002, batchSize: 512, seed: job.games });
-      var candidate = job.trainer.model({ session: Date.now() });
-      post({ type: 'progress', phase: 'testing', games: 0, total: 2 * MATCH_PAIRS });
-      var match = L.playMatch(candidate, job.champion, { pairs: MATCH_PAIRS, softNodes: 1500, hardNodes: 6000, seed: job.games },
-        function (p) { post({ type: 'progress', phase: 'testing', games: p.games, total: p.total, wins: p.wins, draws: p.draws, losses: p.losses }); });
-      post({ type: 'done', candidate: candidate, match: match, kept: match.score > 0.5, positions: fresh.length,
-        lines: fresh.slice(-10000).map(function (p) { return p.fen + '|' + p.score + '|' + p.result; }) });
+      var count = total(), lines = job.positions.concat(job.heldOut).map(function (p) { return p.fen + '|' + p.score + '|' + p.result; });
+      if (count < 600 || job.heldOut.length < 50) { post({ type: 'done', kept: false, positions: count, tooFew: true }); return; }
+      var r = L.finishSession({ trainer: job.trainer, start: job.start, champion: job.champion, fresh: job.positions, heldOut: job.heldOut,
+        replay: job.replay, seed: job.games, match: Object.assign({ seed: job.games }, MATCH) }, function (p) {
+        p.type = 'progress'; p.positions = count; p.target = job.target; post(p);
+      });
+      post({ type: 'done', candidate: r.kept ? r.candidate : null, match: r.match, kept: r.kept, reason: r.reason,
+        loss: r.loss, startLoss: r.startLoss, positions: count, lines: lines });
     }
   }
 
@@ -6253,8 +6468,8 @@ self.ArbiterConfig = {
     if (p.phase === 'selfplay') return 'Playing itself · game ' + p.games + ' · ' + fmt(p.positions) + ' of ' + fmt(p.target) + ' positions' +
       (p.rate ? ' · ' + p.rate.toFixed(0) + '/s' : '') + (p.loss != null ? '\nLearning: error ' + p.loss.toFixed(5) : '\nLearning starts after 4,000 positions');
     if (p.phase === 'learning') return 'Learning from ' + fmt(p.positions) + ' positions…';
-    if (p.phase === 'testing') return 'Testing the new network against the current one · game ' + p.games + ' of ' + p.total +
-      (p.wins != null ? '\nNew network: ' + p.wins + ' wins, ' + p.draws + ' draws, ' + p.losses + ' losses' : '');
+    if (p.phase === 'testing') return 'Testing the new network against the current one at equal thinking time · game ' + p.games + ' of up to ' + p.total +
+      (p.wins != null ? '\nNew network: ' + p.wins + ' wins, ' + p.draws + ' draws, ' + p.losses + ' losses. The match stops once the result is clear.' : '');
     return '';
   }
   function progressFraction(p) {
@@ -6302,12 +6517,12 @@ self.ArbiterConfig = {
   }
   function done(d) {
     end();
-    if (d.tooFew) { status('Stopped after ' + fmt(d.positions) + ' positions. At least ' + fmt(MIN_POSITIONS) + ' are needed to learn anything, so nothing was changed.'); return; }
+    if (d.tooFew) { status('Stopped after ' + fmt(d.positions) + ' positions. At least ' + fmt(MIN_POSITIONS) + ' positions from at least four games are needed to learn and check anything, so nothing was changed.'); return; }
     var m = d.match, change = 0;
     if (d.kept) {
-      // A 40-game match is noisy, so the measured difference is shrunk toward
-      // zero by how uncertain it is (most sessions change the strength by a few
-      // tens of points at most), and capped at 50 points a session.
+      // The measured difference is shrunk toward zero by how uncertain it is
+      // (most sessions change the strength by a few tens of points at most),
+      // and capped at 50 points a session.
       var sd = Math.max(1, m.margin / 1.96), shrink = 30 * 30 / (30 * 30 + sd * sd);
       change = Math.max(0, Math.min(50, Math.round(m.elo * shrink)));
       state.model = d.candidate;
@@ -6317,15 +6532,18 @@ self.ArbiterConfig = {
     }
     state.positions += d.positions;
     state.replay = state.replay.concat(d.lines || []).slice(-REPLAY_LIMIT);
-    state.sessions.push({ date: Date.now(), positions: d.positions, kept: d.kept, match: m, rating: state.rating, change: change });
+    state.sessions.push({ date: Date.now(), positions: d.positions, kept: d.kept, match: m, reason: d.kept ? null : d.reason, rating: state.rating, change: change });
     state.sessions = state.sessions.slice(-50);
     var stored = save();
     if (d.kept) apply();
     renderModel();
-    status((d.kept ? 'New network kept. It scored ' + Math.round(m.score * 100) + '% against the previous one (' + m.wins + ' wins, ' + m.draws + ' draws, ' + m.losses + ' losses).\n' +
-      'Estimated rating ' + signed(change) + ' → ' + fmt(state.rating) + '. Arbiter now plays and analyses with it.'
-      : 'The new network scored ' + Math.round(m.score * 100) + '% (' + m.wins + ' wins, ' + m.draws + ' draws, ' + m.losses + ' losses), so the current one was kept.\n' +
-      'The positions from this session are saved and will be used again next time.') +
+    var record = m ? m.wins + ' wins, ' + m.draws + ' draws, ' + m.losses + ' losses' : '';
+    var text;
+    if (d.kept) text = 'New network kept. At equal thinking time it scored ' + Math.round(m.score * 100) + '% against the previous one (' + record + '), enough to show it is stronger.\n' +
+      'Estimated rating ' + signed(change) + ' \u2192 ' + fmt(state.rating) + '. Arbiter now plays and analyses with it.';
+    else if (!m) text = 'No stronger network this time: what it learned did not predict the held-back games better than the current evaluation, so no test match was needed and nothing was changed.';
+    else text = 'No stronger network this time: at equal thinking time it scored ' + Math.round(m.score * 100) + '% (' + record + '), which does not show it is stronger, so the current evaluation was kept.';
+    status(text + (d.kept ? '' : '\nThe ' + fmt(d.positions) + ' positions from this session are saved and will be used again next time.') +
       (stored ? '' : '\nThis browser has no room to save the network. Export it to keep it.'));
   }
 

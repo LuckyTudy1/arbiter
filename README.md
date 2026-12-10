@@ -66,14 +66,21 @@ Serving the page is more reliable than opening it from a file manager.
 
 ### Self-training lab
 
-- **Start training**: Arbiter plays itself in a Web Worker and learns from every
-  game, updating its network every 4,000 positions.
+- **Start training**: Arbiter plays itself in a Web Worker and learns from its
+  games, updating its network every 4,000 positions. Every tenth game is held
+  back.
 - A session ends after 20,000 positions or when you press **Stop and save**.
-  The new network then plays a 40-game match against the current one and is
-  kept only if it scores more than half the points.
-- A kept network is used straight away by the full-strength Arbiter bot,
-  analysis, review and hints, and the estimated rating moves by the match
+  The new network must then predict the held-back games better than the
+  current evaluation, and show it is stronger in a test match where both
+  sides get the same thinking time (up to 80 games, stopping once the result
+  is clear).
+- Only then is it kept: the full-strength Arbiter bot, analysis, review and
+  hints use it straight away, and the estimated rating moves by the match
   result (shrunk to allow for luck, at most 50 points a session).
+- Most sessions will not find a stronger network. The classical evaluation is
+  already fitted to 430,000 positions, and a network slows the search by 20
+  to 40%, which a 20,000-position session cannot make up for. The positions
+  are kept and used again.
 - Export, import and reset the network. Everything is saved in this browser.
 
 Training uses this device's CPU and battery. See
@@ -87,7 +94,7 @@ Requires Node.js 14 or newer. No package installation is needed.
 npm run train -- --sessions 5
 ```
 
-Each session is the Lab's session (self-play, learning, a 40-game test). The
+Each session is the Lab's session (self-play, learning, the same checks). The
 network and history go to `.arbiter-training/`, and a later run continues from
 them. To train a network from scratch on millions of positions, use the
 data generator and the C trainer:
@@ -123,6 +130,16 @@ measurements are in [docs/TRAINING.md](docs/TRAINING.md).
 **3000+ Elo is a development target, not an achieved or guaranteed rating.**
 Adding a network and a training loop does not establish playing strength. This
 release has not been rated in an external tournament.
+
+**Measured rating: 2618 ± 47** on Stockfish's `UCI_Elo` scale at 10+0.1,
+from 240 games against Stockfish 16 at `UCI_Elo` 2500 and 2700 (December
+2026). The baseline before this release's engine changes was **2570 ± 47**
+(760 games at `UCI_Elo` 1350 to 2700, main at 42dd949). The method, the
+per-level results, the exact settings, the scripts to rerun it and every
+engine change with its measured effect, including the ones that were not
+kept, are in [docs/benchmarks/ELO.md](docs/benchmarks/ELO.md). It is a rating
+on Stockfish's scale at that time control, not a FIDE or CCRL rating.
+The older, shorter measurements below are kept for comparison.
 
 Earlier documentation reported about 2530 from 24 fast games against
 strength-limited Stockfish, then extrapolated roughly 2800 at a longer thinking

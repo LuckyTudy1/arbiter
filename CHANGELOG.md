@@ -99,6 +99,23 @@
 - The UCI engine uses `arbiter-nnue.json` beside it when present; `EvalFile`
   takes a network file, `classical` or `built-in`.
 - `think` accepts `softNodes` and `hardNodes` limits.
+- Measured rating: **2618 ± 47** on Stockfish 16's `UCI_Elo` scale at 10+0.1
+  (240 games at `UCI_Elo` 2500 and 2700), from 2570 ± 47 before the changes
+  below (760 games). Method, settings, games and a ledger of every change
+  tested are in docs/benchmarks/ELO.md.
+- Clock games: time is planned from the remaining time and increment with a
+  soft and a hard limit; the soft limit stretches while the best move keeps
+  changing or the score falls and shrinks once the move is settled. New UCI
+  option `Move Overhead` (default 30 ms). Together with a cache of classical
+  evaluations: +106 ± 33 Elo in self-play at 10+0.1 (274 games, SPRT).
+- Correction history: the static evaluation is corrected by what searches of
+  positions with the same pawn structure found: +20 ± 14 Elo in self-play at
+  5+0.05 (1496 games, SPRT).
+- Null-move hashing, the evaluation's king zones and piece list, and fewer
+  allocations: the same search, 8% faster.
+- Tested and not kept (undecided after about 2,000 games each): ProbCut, and
+  a bundle of capture history, cut-node reductions, a reduction after a
+  capture hash move and negative singular extensions.
 
 ### Training and testing
 
@@ -115,7 +132,11 @@
   self-play positions; `test/tune.js` checks it reads positions exactly as
   the engine evaluates them.
 - `test/platform.js` runs its timed UCI checks after the blocking ones, so a
-  slow machine no longer fails the ponder check.
+  slow machine no longer fails the ponder check, and checks clock-based time
+  limits and `Move Overhead`.
+- `tools/elo/` measures the rating against Stockfish with fastchess
+  (`setup.sh`, `engine.sh`, `level.sh`, `sprt.sh`, `analyze.py`,
+  `epdtest.js`); see docs/benchmarks/ELO.md.
 - New tests for the network format, incremental updates, residual networks,
   the trainer and the Lab's worker.
 

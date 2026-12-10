@@ -131,12 +131,14 @@ measurements are in [docs/TRAINING.md](docs/TRAINING.md).
 Adding a network and a training loop does not establish playing strength. This
 release has not been rated in an external tournament.
 
-**Measured rating: 2570 ± 47** on Stockfish's `UCI_Elo` scale, from 760 games
-at 10+0.1 against Stockfish 16 at `UCI_Elo` 1350 to 2700 (main at 42dd949,
-December 2026). The method, the per-level results, the exact settings, the
-scripts to rerun it and every engine change since then with its measured
-effect are in [docs/benchmarks/ELO.md](docs/benchmarks/ELO.md). It is a
-rating on Stockfish's scale at that time control, not a FIDE or CCRL rating.
+**Measured rating: 2618 ± 47** on Stockfish's `UCI_Elo` scale at 10+0.1,
+from 240 games against Stockfish 16 at `UCI_Elo` 2500 and 2700 (December
+2026). The baseline before this release's engine changes was **2570 ± 47**
+(760 games at `UCI_Elo` 1350 to 2700, main at 42dd949). The method, the
+per-level results, the exact settings, the scripts to rerun it and every
+engine change with its measured effect, including the ones that were not
+kept, are in [docs/benchmarks/ELO.md](docs/benchmarks/ELO.md). It is a rating
+on Stockfish's scale at that time control, not a FIDE or CCRL rating.
 The older, shorter measurements below are kept for comparison.
 
 Earlier documentation reported about 2530 from 24 fast games against

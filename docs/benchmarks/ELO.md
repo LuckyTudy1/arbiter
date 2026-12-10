@@ -4,8 +4,12 @@ Arbiter's rating measured in real games against Stockfish, and a record of
 every engine change since then with its measured effect, so the rating can be
 kept up to date without repeating the whole calibration.
 
-**Measured: 2570 ± 47** (main at 42dd949, 760 games against Stockfish 16,
-10+0.1). Later changes and their measured effect are in
+**Measured now: 2618 ± 47** (engine at 6255eba, 240 games against
+Stockfish 16 at `UCI_Elo` 2500 and 2700, 10+0.1; see the
+[re-check](#re-check-against-stockfish)).
+
+**Baseline: 2570 ± 47** (main at 42dd949, 760 games against Stockfish 16,
+10+0.1). The changes between the two and their measured effect are in
 [Changes since the baseline](#changes-since-the-baseline).
 
 ## How it is measured
@@ -120,6 +124,47 @@ times on an idle machine, took 3365 ms on average before and 3115 ms after
 | 5 | Four search changes tested together: capture history for ordering captures, one more reduction at expected cut nodes, one more reduction for quiet moves when the hash move is a capture, and searching a non-singular hash move one ply shallower when its stored score already beats beta | 5+0.05 | 2120 | 642 / 868 / 610 | +5 ± 11 | Stopped undecided (LLR 0.07); the run was resumed once after the machine restarted at game 320 | No |
 
 ## Re-check against Stockfish
+
+The engine with changes 1, 2 and 4 kept (commit 6255eba, sha256
+`58b6604f…604b72`), against Stockfish 16 at the two levels the baseline's
+primary figure came from. The settings are the same as the baseline's, with
+the same seed, so the same 60 openings were played at each level, 120 games a
+level. These 240 games were played on 10 December 2026.
+
+| UCI_Elo | Games | W | D | L | Score | Elo diff | Arbiter at this level | 95% interval | Pairs (0, ½, 1, 1½, 2) | Baseline at this level |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2700 | 120 | 32 | 17 | 71 | 33.8% | −117 | 2583 | 2516–2643 | 21, 12, 17, 5, 5 | 27.9%, 2535 |
+| 2500 | 120 | 83 | 6 | 31 | 71.7% | +161 | 2661 | 2597–2738 | 5, 1, 20, 5, 29 | 65.4%, 2611 |
+
+| Combination | Levels | Elo (95%) |
+| --- | --- | --- |
+| **Primary: inverse-variance mean of levels scoring 25–75%** | 2500, 2700 | **2618 ± 47** (baseline 2570 ± 47) |
+| Check 2: one rating fitted to these games (maximum likelihood, 4000 bootstrap resamples of pairs) | 2500, 2700 | 2620 (2578–2663) |
+
+Check 1 is the same as the primary figure here, because only these two levels
+were played. The baseline's checks came out lower because they include the low
+levels (see the notes above), so compare primary with primary: **2570 → 2618,
++48**.
+
+The difference, paired opening by opening: at both levels each opening was
+played by both versions, so the score of each pair of games can be compared
+directly. Over the 120 openings the new version scored **6.0 points per 100
+games more** than the baseline, 95% interval −1.6 to +13.7 (z = 1.55). Against
+Stockfish alone, the gain is therefore likely but not shown at 95%. The
+self-play tests of changes 1 and 2 above did show their gains at 95%; both
+gains are larger in self-play than here, as is usual.
+
+No game was lost on time: every decisive game ended in mate (217 of 240), and
+every draw by repetition, the 50-move rule or insufficient material.
+
+Tactics check, the same as the baseline's: WAC at `go movetime 1000`,
+**249 of 300 solved (83.0%)**, against 252 for the baseline. A one-second
+test differs by a few positions from run to run, and this run shared the
+machine with the 2500 match. The changes kept do not aim at tactics.
+
+The games are in `elo/branch-6255eba-elo2500.pgn.gz` and
+`elo/branch-6255eba-elo2700.pgn.gz`, the WAC moves in
+`elo/branch-6255eba-wac-1000ms.json`.
 
 ## Rerunning it
 

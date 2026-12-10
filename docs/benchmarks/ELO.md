@@ -100,11 +100,14 @@ Each change is tested against the version before it in self-play with
 accepts H1. The Elo column is that match's estimate with its 95% interval.
 Self-play gains usually shrink against other engines, so the sum is an
 upper guide; the [re-check](#re-check-against-stockfish) plays Stockfish
-again directly.
+again directly. The games of test N are in `elo/sprt-N-*.pgn.gz` (engine
+comments removed). Tests at 5+0.05 are used where 10+0.1 would take too long
+to settle a small difference; both engines get the same clock.
 
 | # | Change | Time control | Games | W / D / L | Elo (95%) | SPRT | Kept |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Clock time management (soft and hard limits scaled by best-move stability and falling scores; Move Overhead option) and a cache of classical evaluations (same search, 4–14% faster) | 10+0.1 | 274 | 127 / 101 / 46 | +106 ± 33 | H1 accepted (LLR 2.96, bounds ±2.94, elo1 10) | Yes |
+| 2 | Correction history: the static evaluation is corrected by how far searches of positions with the same pawn structure came out above or below it | 5+0.05 | 1496 | 501 / 581 / 414 | +20 ± 14 | H1 accepted (LLR 2.97, bounds ±2.94, elo1 10) | Yes |
 
 ## Re-check against Stockfish
 

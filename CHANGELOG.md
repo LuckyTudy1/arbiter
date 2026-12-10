@@ -46,14 +46,26 @@
   line when you come back to a position.
 - The Lab is rebuilt so training changes the engine:
   - Arbiter plays itself with its current network and learns as it goes,
-    updating the network every 4,000 positions.
-  - On finishing (20,000 positions) or Stop, the new network plays a 40-game
-    match against the current one and is kept if it scores more than half.
-  - A kept network is used at once by the Arbiter bot, analysis, review and
-    hints, and the estimated rating moves by the match result, shrunk to
-    allow for luck.
-  - Sessions are listed with their results; positions are kept for the next
-    session; the network can be exported and imported.
+    updating the network every 4,000 positions. Every tenth game is held
+    back.
+  - On finishing (20,000 positions) or Stop, the new network must predict
+    the held-back games better than the current evaluation, then show it is
+    stronger in a test match at equal thinking time. The match stops once the
+    result is clear (at most 80 games).
+  - Only then is it kept: it is used at once by the Arbiter bot, analysis,
+    review and hints, and the estimated rating moves by the match result,
+    shrunk to allow for luck.
+  - Sessions are listed with their results; positions are kept for later
+    sessions (up to 20,000); the network can be exported and imported.
+  - An earlier build of this Lab kept a network that scored more than half
+    the points in 40 games at equal *nodes*. A network slows the search by 20
+    to 40%, and at equal time such networks lost clearly to the classical
+    evaluation (one kept network: −91 Elo, −143 to −43, over 60 pairs at
+    60 ms a move), while the shown rating went up. Networks kept that way are
+    set aside, with a note in the Lab; their positions are kept.
+  - The trainer fits the loss scale of a residual network to the classical
+    evaluation first, so the network learns corrections rather than
+    stretching the classical scores.
 
 ### Engine
 
@@ -93,8 +105,12 @@
 - `tools/datagen.js` generates self-play positions on several cores.
 - `tools/nnue/train.c` trains networks on millions of positions with OpenMP;
   `tools/nnue/pack.js` and `tools/nnue/annotate.js` prepare them.
-- `npm run train` runs the Lab's sessions from the command line. Its old
-  options and checkpoint format are gone.
+- `npm run train` runs the Lab's sessions from the command line, with the
+  same held-back games and test. Its old options and checkpoint format are
+  gone; a training folder from the earlier build is set aside.
+- Test matches in `training.js` give both sides equal thinking time (the
+  slower side searches fewer nodes) and can stop early with a sequential
+  test (`sprt` option).
 - `npm run tune` (`tools/tune.js`) fits the classical evaluation's weights to
   self-play positions; `test/tune.js` checks it reads positions exactly as
   the engine evaluates them.

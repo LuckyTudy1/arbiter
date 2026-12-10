@@ -66,14 +66,21 @@ Serving the page is more reliable than opening it from a file manager.
 
 ### Self-training lab
 
-- **Start training**: Arbiter plays itself in a Web Worker and learns from every
-  game, updating its network every 4,000 positions.
+- **Start training**: Arbiter plays itself in a Web Worker and learns from its
+  games, updating its network every 4,000 positions. Every tenth game is held
+  back.
 - A session ends after 20,000 positions or when you press **Stop and save**.
-  The new network then plays a 40-game match against the current one and is
-  kept only if it scores more than half the points.
-- A kept network is used straight away by the full-strength Arbiter bot,
-  analysis, review and hints, and the estimated rating moves by the match
+  The new network must then predict the held-back games better than the
+  current evaluation, and show it is stronger in a test match where both
+  sides get the same thinking time (up to 80 games, stopping once the result
+  is clear).
+- Only then is it kept: the full-strength Arbiter bot, analysis, review and
+  hints use it straight away, and the estimated rating moves by the match
   result (shrunk to allow for luck, at most 50 points a session).
+- Most sessions will not find a stronger network. The classical evaluation is
+  already fitted to 430,000 positions, and a network slows the search by 20
+  to 40%, which a 20,000-position session cannot make up for. The positions
+  are kept and used again.
 - Export, import and reset the network. Everything is saved in this browser.
 
 Training uses this device's CPU and battery. See
@@ -87,7 +94,7 @@ Requires Node.js 14 or newer. No package installation is needed.
 npm run train -- --sessions 5
 ```
 
-Each session is the Lab's session (self-play, learning, a 40-game test). The
+Each session is the Lab's session (self-play, learning, the same checks). The
 network and history go to `.arbiter-training/`, and a later run continues from
 them. To train a network from scratch on millions of positions, use the
 data generator and the C trainer:

@@ -53,8 +53,13 @@ try {
     assert.strictEqual(cli.status, 0, cli.stderr + cli.stdout);
     const state = JSON.parse(fs.readFileSync(path.join(output, 'state.json')));
     assert.strictEqual(state.sessions.length, run);
-    assert(state.sessions[run - 1].positions >= 200);
-    assert.strictEqual(state.sessions[run - 1].match.games, 2);
+    const last = state.sessions[run - 1];
+    assert(last.positions >= 200);
+    assert(typeof last.loss === 'number' && typeof last.startLoss === 'number', 'a session checks itself on held-out games');
+    // A test match is played only when the held-out games improved.
+    if (last.loss < last.startLoss) assert.strictEqual(last.match.games, 2);
+    else assert.strictEqual(last.match, null);
+    assert.strictEqual(last.kept, false, 'one pair of games cannot show a network is stronger');
     assert.strictEqual(fs.existsSync(path.join(output, 'network.json')), state.generation > 0);
   }
   const bad = spawnSync(process.execPath, [cliPath, '--net', modelPath, '--out', path.join(dir, 'bad')], { encoding: 'utf8', timeout: 10000 });

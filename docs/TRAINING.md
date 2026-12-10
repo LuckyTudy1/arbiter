@@ -11,7 +11,8 @@ Arbiter can evaluate positions in two ways:
 
 There is no built-in network yet. On the 400,000 self-play positions
 generated so far, a network is less accurate on held-out games than the
-classical evaluation (see [Results](#results)). So the page and the UCI engine
+classical evaluation, or (residual) barely more accurate, and it slows the
+search by 20 to 40% (see [Results](#results)). So the page and the UCI engine
 use the classical evaluation, with its weights fitted to the same positions
 ([Fitting the classical evaluation](#fitting-the-classical-evaluation)). The
 Lab and `npm run train` start from a residual network that plays exactly like
@@ -23,18 +24,27 @@ The **Lab** tab trains the network on your device.
 
 1. Press **Start training**. Arbiter plays games against itself with the
    current network, keeping the quiet positions of each game with the score
-   its search gave them and the result of the game.
+   its search gave them and the result of the game. Every tenth game (the
+   3rd, 13th, 23rd, ...) is held back and not learned from.
 2. Every 4,000 positions it learns from the new ones, and keeps playing with
    what it has learned.
 3. The session ends after 20,000 positions, or when you press **Stop and
    save**. Arbiter then makes two more passes over the session's positions
-   and up to 10,000 saved from earlier sessions.
-4. The new network plays a 40-game match against the current one: 20
-   openings, each played once with each colour, both sides searching the same
-   number of nodes per move.
-5. If the new network scores **more than half the points**, it is kept: from
-   then on Arbiter plays (as the full-strength Arbiter bot), analyses, reviews
-   and hints with it. Otherwise the current network stays, and the session's
+   and up to 20,000 saved from earlier sessions. Of the network before these
+   passes and after each one, the one that best predicts the held-back games
+   is the candidate.
+4. If the candidate predicts the held-back games no better than the current
+   evaluation, it is not kept and no match is played.
+5. Otherwise it plays a test match against the current evaluation: openings
+   played once with each colour, each side searching a fixed number of nodes
+   per move, but the slower side fewer, in proportion to its measured speed,
+   so both get the same thinking time as in real play. The match is a
+   sequential test: it stops as soon as the results show the candidate is
+   about 40 Elo stronger, or that it is not stronger, and after 40 pairs at
+   most.
+6. Only a candidate the match shows to be stronger is kept: from then on
+   Arbiter plays (as the full-strength Arbiter bot), analyses, reviews and
+   hints with it. Otherwise the current evaluation stays, and the session's
    positions are saved for the next session.
 
 When there is no built-in network, the first session starts from a network
@@ -42,22 +52,40 @@ whose output is zero, so it plays exactly like the classical evaluation until
 it has learned something; the test match is then against the classical
 evaluation.
 
+Most sessions will not find a stronger network. The classical evaluation is
+already fitted to 430,000 positions, and a network costs search speed, which
+a few tens of thousands of positions cannot make up for (see
+[Results](#results)). The Lab says so after each session.
+
+The trainer first fits the loss's scale to the starting evaluation (for the
+classical evaluation, `sigmoid(eval / 300)` fits the targets better than
+`sigmoid(eval / 400)`). Without this, most of what a residual network learned
+was to stretch the classical scores by about a third, which lowers the loss
+without telling any position apart better.
+
 ### The estimated rating
 
 A kept network changes the estimated rating by the match result, allowing for
-luck. A 40-game match is noisy: its 95% margin is typically ±70 Elo. So the
-measured difference is multiplied by `30² / (30² + sd²)`, where `sd` is the
-match's standard error in Elo (margin ÷ 1.96), and capped at 50 points. With a
-typical margin this keeps about a sixth of the measured gain; a lucky +100 in
-a noisy match adds about 16 points. This is the posterior mean for a prior
-that most sessions change the strength by a few tens of points at most, so
-the rating does not drift up from lucky matches. The full-strength Arbiter bot
-shows this rating.
+luck. A short match is noisy: its 95% margin is typically ±70 to ±120 Elo. So
+the measured difference is multiplied by `30² / (30² + sd²)`, where `sd` is
+the match's standard error in Elo (margin ÷ 1.96), and capped at 50 points.
+This is the posterior mean for a prior that most sessions change the strength
+by a few tens of points at most. In simulations of the test, a network no
+stronger than the current one is kept about 3% of the time, one 50 Elo
+stronger about a third of the time, and one 100 Elo stronger about 85%. The
+full-strength Arbiter bot shows this rating.
+
+An earlier build kept any network that scored more than half the points in
+40 games at equal nodes. That kept networks about as often as a coin toss
+(51% in one browser session), and they were weaker at equal time (see
+[Results](#results)), while the rating went up. Networks it kept are set
+aside when the Lab next loads, with a note; their positions are kept.
 
 ### Saving
 
 Everything is saved in this browser (`localStorage`): the network, the
-rating, the session history and up to 10,000 positions. **Export network**
+rating, the session history and up to 20,000 positions (fewer if the browser
+runs out of room). **Export network**
 downloads the network with its rating as JSON; **Import** loads one (also
 accepted by the UCI `EvalFile` option); **Reset to built-in** deletes what was
 trained here. Clearing site data deletes it too, so export networks you want
@@ -69,14 +97,16 @@ to keep. Training uses CPU and battery and needs Web Workers.
 npm run train -- --sessions 5
 ```
 
-Each session is the Lab's session: self-play, learning, a test match, and the
-network kept only if it scores more than half. Options: `--net FILE` (start
-network, default `arbiter-nnue.json`), `--out DIR` (default
+Each session is the Lab's session: self-play with held-back games, learning,
+the held-out check and the test match at equal time. Options: `--net FILE`
+(start network, default `arbiter-nnue.json`), `--out DIR` (default
 `.arbiter-training`; the current network is `network.json` and the history
 `state.json`, and a later run continues from them), `--positions N` per
-session (default 20000), `--pairs N` test-match pairs (default 20),
+session (default 20000), `--pairs N` the most test-match pairs (default 40),
 `--soft-nodes N` and `--hard-nodes N` per self-play move (default 3000 and
-12000; test games search half as many) and `--seed N`.
+12000; test games search two thirds as many, less for the slower side) and
+`--seed N`. A training folder from the earlier build is set aside (renamed
+`*.v2`).
 
 ## Fitting the classical evaluation
 
@@ -241,3 +271,37 @@ its 95% interval):
 | Fitted weights | hand-set weights | 60 ms | 130 | +87 (+49 to +127) |
 | Pawn threats, blocked passed pawns, pawn phalanx, bishop pawns, minor behind pawn; refitted | fitted weights | 60 ms | 80 | +62 (+18 to +108) |
 | Threats by minor pieces and rooks, undefended pieces, safe checks, passed pawns with a free path; refitted | the row above | 60 ms | 80 | +70 (+23 to +121) |
+
+### Networks trained in the Lab
+
+Measured in December 2026 with the fitted classical evaluation above.
+
+The earlier Lab build ran three full sessions (20,000 positions each, two
+from the command line and one in a browser). Two networks were kept, after
+scoring 56% and 51% in their 40-game matches at equal nodes. The first was
+then tested at equal time:
+
+| Network | Against | Time a move | Pairs | Elo |
+|---|---|---|---|---|
+| Kept by a Lab session (56% at equal nodes) | classical | 60 ms | 60 | −91 (−143 to −43) |
+| A residual network whose output is zero, so it evaluates exactly like the classical evaluation | classical | 60 ms | 34 | −82 (−153 to −18) |
+
+So almost all of the loss is search speed. Through UCI at 60 ms a move, a
+64-unit residual network searched 36% fewer nodes per move than the classical
+evaluation (18 to 32% fewer in single-process tests, depending on the
+positions). A network has to be worth that much before it can help.
+
+Held-out loss of residual networks (64 hidden units) trained with the Lab's
+trainer, on 9,632 positions from held-out games of a recent engine:
+
+| Training positions | Loss scale | Classical | Network |
+|---|---|---|---|
+| 20,000 | 400 (the old trainer) | 0.009211 | 0.009198 after 2 passes, then worse |
+| 290,000 | 400 (the old trainer) | 0.009211 | 0.008703 |
+| 290,000 | fitted (≈300) | 0.008055 | 0.008027 after 1 pass, then worse |
+
+At the old fixed scale, the network's apparent 5% gain was almost all from
+stretching the classical scores; at the scale that suits the classical
+evaluation, 290,000 positions buy a 0.3% gain. That is far too little to pay
+for the lost speed, which is why the Lab now checks both before keeping a
+network.

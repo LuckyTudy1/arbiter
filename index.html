@@ -660,9 +660,8 @@ function ChessCore(scope, config) {
         var startRank = us === WHITE ? 1 : 6;
         var promoRank = us === WHITE ? 6 : 1;
         var rank = sq >> 4;
-        var caps = [dir - 1, dir + 1];
         for (i = 0; i < 2; i++) {
-          t = sq + caps[i];
+          t = sq + dir - 1 + 2 * i;
           if (!onBoard(t)) continue;
           tp = bd[t];
           if (tp && (tp & BLACK) === them) {
@@ -1101,6 +1100,18 @@ function ChessCore(scope, config) {
   var ATT_PAWN = 1, ATT_KNIGHT = 2, ATT_ROOK = 4, ATT_QUEEN = 8, ATT_KING = 16, ATT_BISHOP = 32;
   var ATT_MINOR = ATT_KNIGHT | ATT_BISHOP;
   var evalPieces = new Int16Array(32), evalPassed = new Int16Array(16);
+  // every occupied square, in board order (filled by pass 1)
+  var evalOccupied = new Int16Array(32);
+  // squares next to (or on) each king: nearKing[sq] bit 1 = white king, 2 = black king
+  var nearKing = new Int8Array(128);
+  function markKingZone(ksq, bit) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] |= bit; }
+    nearKing[ksq] |= bit;
+  }
+  function clearKingZone(ksq) {
+    for (var i = 0; i < 8; i++) { var t = ksq + KING_OFF[i]; if (onBoard(t)) nearKing[t] = 0; }
+    nearKing[ksq] = 0;
+  }
   var checkMg = 0, checkEg = 0;
 
   // Safe checks against the king on ksq, added to checkMg/checkEg with sign.
@@ -1145,13 +1156,14 @@ function ChessCore(scope, config) {
     bPawnAtt.fill(0);
     wAttacks.fill(0);
     bAttacks.fill(0);
-    var nPieces = 0, nPassed = 0;
+    var nPieces = 0, nPassed = 0, nOcc = 0;
 
     /* pass 1: pawn skeleton, material counts */
     for (sq = 0; sq < 128; sq++) {
       if (sq & 0x88) continue;
       pc = bd[sq];
       if (!pc) continue;
+      evalOccupied[nOcc++] = sq;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       if (type === P) {
@@ -1175,19 +1187,19 @@ function ChessCore(scope, config) {
 
     var wKing = pos.kings[0], bKing = pos.kings[1];
     var wAttackUnits = 0, bAttackUnits = 0;
+    markKingZone(wKing, 1); markKingZone(bKing, 2);
 
     /* pass 2: per-piece evaluation */
-    for (sq = 0; sq < 128; sq++) {
-      if (sq & 0x88) continue;
+    for (var oi = 0; oi < nOcc; oi++) {
+      sq = evalOccupied[oi];
       pc = bd[sq];
-      if (!pc) continue;
       type = pc & 7;
       r = rankOf(sq); f = fileOf(sq);
       var black = (pc & BLACK) !== 0;
       var idx = black ? ((7 - r) * 8 + f) : (r * 8 + f);
       var vmg = MAT_MG[type] + PST_MG[type][idx];
       var veg = MAT_EG[type] + PST_EG[type][idx];
-      var oppKing = black ? wKing : bKing;
+      var oppKing = black ? wKing : bKing, oppZone = black ? 1 : 2;
       var oppPawnAtt = black ? wPawnAtt : bPawnAtt;
       var ownPawnAtt = black ? bPawnAtt : wPawnAtt;
       var ownAttacks = black ? bAttacks : wAttacks;
@@ -1232,7 +1244,7 @@ function ChessCore(scope, config) {
             if (tp && ((tp & BLACK) !== 0) === black) continue;
             if (oppPawnAtt[t]) continue;
             mob++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[N];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[N];
           }
           if (mob > 8) mob = 8;
           vmg += MOB_N_MG[mob]; veg += MOB_N_EG[mob];
@@ -1244,7 +1256,7 @@ function ChessCore(scope, config) {
               tp = bd[t];
               if (tp && ((tp & BLACK) !== 0) === black) break;
               if (!oppPawnAtt[t]) mob++;
-              if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[B];
+              if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[B];
               if (tp) break;
               t += d;
             }
@@ -1278,7 +1290,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobR++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[R];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[R];
             if (tp) break;
             t += d;
           }
@@ -1300,7 +1312,7 @@ function ChessCore(scope, config) {
             tp = bd[t];
             if (tp && ((tp & BLACK) !== 0) === black) break;
             if (!oppPawnAtt[t]) mobQ++;
-            if (sqDist(t, oppKing) <= 1) attUnits += ATT_WEIGHT[Q];
+            if (nearKing[t] & oppZone) attUnits += ATT_WEIGHT[Q];
             if (tp) break;
             t += d;
           }
@@ -1331,6 +1343,8 @@ function ChessCore(scope, config) {
       if (black) { mg -= vmg; eg -= veg; bAttackUnits += attUnits; }
       else { mg += vmg; eg += veg; wAttackUnits += attUnits; }
     }
+
+    clearKingZone(wKing); clearKingZone(bKing);
 
     /* pass 3: threats, now that every attack is known */
     for (i = 0; i < nPieces; i++) {
@@ -2132,8 +2146,12 @@ function ChessCore(scope, config) {
     ttFlag[slot] = flag;
   }
 
+  // One score buffer per ply: a node's scores are only used by its own move
+  // loop, and every search below it runs at a higher ply.
+  var scoreBuf = [];
+  for (var sbi = 0; sbi <= MAX_PLY + 1; sbi++) scoreBuf.push(new Int32Array(256));
   function scoreMoves(pos, moves, ttM, ply, counterKey, contKey) {
-    var scores = new Int32Array(moves.length);
+    var scores = moves.length <= 256 ? scoreBuf[ply] : new Int32Array(moves.length);
     var k0 = killers[ply][0], k1 = killers[ply][1];
     var cm = counterKey >= 0 ? counterMove[counterKey] : 0;
     for (var i = 0; i < moves.length; i++) {
@@ -2306,9 +2324,9 @@ function ChessCore(scope, config) {
       if (allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(pos)) {
         var savedEp = pos.ep, savedHash = pos.hash, savedHash2 = pos.hash2;
         pos.side ^= BLACK;
+        pos.hash = (pos.hash ^ ZSIDE ^ (savedEp >= 0 ? ZEP[savedEp] : 0)) >>> 0;
+        pos.hash2 = (pos.hash2 ^ ZSIDE2 ^ (savedEp >= 0 ? ZEP2[savedEp] : 0)) >>> 0;
         pos.ep = -1;
-        pos.hash = pos.computeHash();
-        pos.hash2 = pos.computeHash2();
         pos.repList.push(pos.hash);
         var Rn = 3 + (depth / 5 | 0) + Math.min(2, (staticEval - beta) / 220 | 0);
         var nullScore = -search(pos, depth - 1 - Rn, -beta, -beta + 1, ply + 1, false);

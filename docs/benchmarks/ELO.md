@@ -104,6 +104,7 @@ again directly.
 
 | # | Change | Time control | Games | W / D / L | Elo (95%) | SPRT | Kept |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Clock time management (soft and hard limits scaled by best-move stability and falling scores; Move Overhead option) and a cache of classical evaluations (same search, 4–14% faster) | 10+0.1 | 274 | 127 / 101 / 46 | +106 ± 33 | H1 accepted (LLR 2.96, bounds ±2.94, elo1 10) | Yes |
 
 ## Re-check against Stockfish
 

@@ -101,3 +101,21 @@ ponder.on('exit', code => {
   assert(ponder.answered > 100 && ponder.answered < 3000, 'bestmove follows ponderhit within the move budget: ' + ponder.answered);
   console.log('ok platform: go ponder and ponderhit');
 });
+// A clock (wtime/btime) gives a soft and a hard limit: with 3 s left and no
+// increment the move must come well inside the hard limit (30% of the clock).
+const clock = require('child_process').spawn(process.execPath, [path.resolve(__dirname, '../arbiter-engine.js')]);
+let clockOut = '', clockAt = 0;
+clock.stdout.on('data', chunk => {
+  clockOut += chunk;
+  if (!clockAt && /readyok/.test(clockOut)) { clockAt = Date.now(); clock.stdin.write('position startpos moves e2e4\ngo wtime 3000 btime 3000\n'); }
+  if (clockAt && /bestmove/.test(clockOut) && !clock.answered) { clock.answered = Date.now() - clockAt; clock.stdin.end('quit\n'); }
+});
+clock.stdin.write('uci\nsetoption name Move Overhead value 50\nisready\n');
+const clockTimer = setTimeout(() => { clock.kill(); }, 8000);
+clock.on('exit', code => {
+  clearTimeout(clockTimer);
+  assert.strictEqual(code, 0, 'clock search must end: ' + clockOut.slice(-200));
+  assert(/option name Move Overhead type spin default 30/.test(clockOut), 'Move Overhead option advertised');
+  assert(clock.answered > 0 && clock.answered < 1200, 'bestmove inside the hard limit for 3 s left: ' + clock.answered);
+  console.log('ok platform: clock time limits and Move Overhead');
+});

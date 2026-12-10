@@ -141,7 +141,7 @@ def main(paths):
         print(f"Check 1 (all levels not 0%/100%: {used}, weights {[round(w, 3) for w in ws]}): {est:.1f} ± {1.96 * se:.1f}")
 
     # Joint maximum likelihood over the usable levels, bootstrap over pairs.
-    data = [(r['level'], [p for p in levels[r['level']]['pairs'].values() if len(p) == 2]) for r in usable]
+    data = [(r['level'], sorted(sorted(p) for p in levels[r['level']]['pairs'].values() if len(p) == 2)) for r in usable]
     if data:
         point = mle(data)
         rng = random.Random(20261210)

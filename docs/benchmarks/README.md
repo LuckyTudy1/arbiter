@@ -1,5 +1,8 @@
 # Benchmarks
 
+**Arbiter's measured Elo, how it was measured and every change since, with
+its measured effect: [ELO.md](ELO.md).**
+
 Saved measurements, so later versions can be compared under the same
 conditions. All runs used a shared 4-core cloud machine with other jobs
 running, so timings and results carry extra noise.

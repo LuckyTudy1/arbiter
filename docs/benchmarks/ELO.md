@@ -4,7 +4,9 @@ Arbiter's rating measured in real games against Stockfish, and a record of
 every engine change since then with its measured effect, so the rating can be
 kept up to date without repeating the whole calibration.
 
-**Current estimate: see [Running total](#running-total).**
+**Measured: 2570 ± 47** (main at 42dd949, 760 games against Stockfish 16,
+10+0.1). Later changes and their measured effect are in
+[Changes since the baseline](#changes-since-the-baseline).
 
 ## How it is measured
 
@@ -43,6 +45,67 @@ Stockfish's own calibration.
 | Openings | `8moves_v3.pgn` from official-stockfish/books (commit 37751b0; sha256 `5835239f…d17e`), random order, seed 20261210; each opening played twice with colours swapped |
 | Games | 60 openings = 120 games a level, 3 at a time on a 4-core machine; no adjudication; no time margin beyond fastchess's default |
 | Runner | fastchess 1.8.3-alpha, commit 319f46b, built from source |
+
+## Baseline: main at 42dd949 (engine "Arbiter 3.1", December 2026)
+
+The engine on `main` after PR #4 (engine file last changed in 80cefe5;
+sha256 `b81c0b00…2bf359`). 760 games, played 10 December 2026.
+
+| UCI_Elo | Games | W | D | L | Score | Elo diff | Arbiter at this level | 95% interval | Pairs (0, ½, 1, 1½, 2) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2700 | 120 | 25 | 17 | 78 | 27.9% | −165 | 2535 | 2465–2595 | 25, 12, 17, 3, 3 |
+| 2500 | 120 | 73 | 11 | 36 | 65.4% | +111 | 2611 | 2545–2686 | 7, 6, 16, 5, 26 |
+| 2200 | 120 | 88 | 7 | 25 | 76.2% | +203 | 2403 | 2336–2486 | 3, 2, 17, 5, 33 |
+| 1900 | 120 | 114 | 1 | 5 | 95.4% | +527 | 2427 | 2320–2699 | 0, 0, 5, 1, 54 |
+| 1600 | 120 | 115 | 0 | 5 | 95.8% | +545 | 2145 | 2032–2476 | 0, 0, 5, 0, 55 |
+| 1350 | 40 | 40 | 0 | 0 | 100% | — | dropped (100%) | — | 0, 0, 0, 0, 20 |
+
+| Combination | Levels | Elo (95%) |
+| --- | --- | --- |
+| **Primary: inverse-variance mean of levels scoring 25–75%** | 2500, 2700 | **2570 ± 47** |
+| Check 1: inverse-variance mean of every usable level | 1600–2700 | 2493 ± 37 |
+| Check 2: one rating fitted to all games (maximum likelihood, 4000 bootstrap resamples of pairs) | 1600–2700 | 2516 (2474–2559) |
+
+Arbiter never lost on time. One game (1900, round 25) was won when
+Stockfish ran out of time; it counts as a win like any other result.
+
+Notes on the run:
+
+- The plan was 2500, 2200, 1900, 1600 and 1350. Arbiter scored 65% at 2500,
+  so 2700 was added above it to have a level on each side of 50%. 1600 and
+  1350 were first played as 40-game probes, to be extended to 120 games only
+  if the probe was not a clean sweep: 1600 dropped half a point in the probe
+  (97.5%) and was extended with 80 more games (seed 20261211); 1350 was 40/40
+  and is dropped.
+- The levels do not agree perfectly. 2200 and below give lower ratings than
+  2500 and 2700, so Stockfish's weakened levels are not evenly spaced at this
+  time control when measured against Arbiter. That is why the checks, which
+  include the low levels, come out lower than the primary figure. The
+  primary figure uses only the levels nearest Arbiter's strength, as the
+  method says.
+
+Tactics check: WAC (the corrected 300-position `wacnew.epd` from the Arasan
+repository, commit 0b3ed48, sha256 `9bfb7b42…1d4d46`) at `go movetime 1000`:
+**252 of 300 solved (84.0%)**. The moves played are in
+`elo/main-42dd949-wac-1000ms.json`.
+
+The games are in `elo/main-42dd949-elo*.pgn.gz`;
+`python3 tools/elo/analyze.py` on the unzipped files reproduces the tables.
+
+## Changes since the baseline
+
+Each change is tested against the version before it in self-play with
+`tools/elo/sprt.sh` (SPRT, logistic Elo, H0: ≤ 0, H1: ≥ elo1, α = β = 0.05,
+8moves_v3 openings with both colours). A change is kept only when the test
+accepts H1. The Elo column is that match's estimate with its 95% interval.
+Self-play gains usually shrink against other engines, so the sum is an
+upper guide; the [re-check](#re-check-against-stockfish) plays Stockfish
+again directly.
+
+| # | Change | Time control | Games | W / D / L | Elo (95%) | SPRT | Kept |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+## Re-check against Stockfish
 
 ## Rerunning it
 
